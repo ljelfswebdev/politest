@@ -31,6 +31,7 @@ export default async function Page({ searchParams }) {
     (a) => a.topic,
   );
   const topics = lessons
+    .filter((t) => !chosen || t.formats?.includes(chosen))
     .map((t) => {
       const rows = byTopic.get(t.id) || [];
       return {
@@ -44,7 +45,11 @@ export default async function Page({ searchParams }) {
         formats: t.formats?.filter((k) => Object.hasOwn(formats, k)).length,
       };
     })
-    .sort((a, b) => Number(a.locked) - Number(b.locked));
+    .sort(
+      (a, b) =>
+        Number(b.level === "Examen") - Number(a.level === "Examen") ||
+        Number(a.locked) - Number(b.locked),
+    );
   return (
     <Section spacing="small" layout="practice-in grid grid-cols-1 gap-6">
       <Head

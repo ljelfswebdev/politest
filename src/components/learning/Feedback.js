@@ -71,10 +71,23 @@ export default function Feedback({ c, review = false }) {
           )}
         </>
       )}
-      <p>{c.feedback.es}</p>
+      {!c.reasoning?.some((o) => o.correct && o.reason === c.feedback.es) && <p>{c.feedback.es}</p>}
       <p className="text-muted" lang="en">
         {c.feedback.en}
       </p>
+      {c.reasoning && (
+        <ul className="mt-1 grid gap-2">
+          {c.reasoning.map((item, i) => (
+            <li key={i} className="rounded-lg bg-surface p-3 text-sm">
+              <strong className={item.correct ? "text-success" : "text-error"}>
+                {item.correct ? "✓" : "✕"} {String.fromCharCode(65 + i)} ·{" "}
+                <span lang="en">{item.text}</span>
+              </strong>
+              <p className="mt-1">{item.reason}</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

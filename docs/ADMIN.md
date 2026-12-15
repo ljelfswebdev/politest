@@ -36,13 +36,13 @@ El rol de administrador permite editar y previsualizar los temas en **Lessons �
 
 ## Blog
 
-En `/admin/blog` crea o edita un artículo. Revisa el título, la URL, el extracto, el cuerpo, la categoría, el certificado y la ilustración o portada. Guarda el borrador, publica al instante o programa la salida con fecha y hora de Madrid. Antes de la hora elegida el artículo queda fuera del listado, su URL pública y el mapa del sitio. Archivar lo retira del sitio.
+En `/admin/blog` crea o edita un artículo. Revisa el título, la URL, el extracto, el cuerpo, la categoría, el examen y la ilustración o portada. Guarda el borrador, publica al instante o programa la salida con fecha y hora de Madrid. Antes de la hora elegida el artículo queda fuera del listado, su URL pública y el mapa del sitio. Archivar lo retira del sitio.
 
 ## Publicar una lección
 
 1. En **Temario**, busca Present perfect. Elige **Duplicar** para crear otro tema. Mantén intacta la lección original.
 2. Escribe un identificador estable, por ejemplo `g61`, y una URL en minúsculas, por ejemplo `present-perfect-repaso`. Cambiar el identificador de la copia también actualiza las preguntas y sus conjuntos.
-3. En **Datos**, selecciona módulo, orden, acceso, dificultad y duración. Revisa objetivos y títulos en ambos idiomas. Comprueba los campos `routes` en la pestaña JSON si se limita a un certificado.
+3. En **Datos**, selecciona módulo, orden, acceso, dificultad y duración. Revisa objetivos y títulos en ambos idiomas. Comprueba los campos `routes` en la pestaña JSON si se limita a una prueba.
 4. En **Bloques**, edita explicaciones, ejemplos, contrastes y errores. Usa los controles de subir y bajar para ordenar las filas. Las plantillas nuevas permiten partir de un tiempo verbal, una comparación, una tabla de preposiciones o vocabulario. Completa los dos idiomas y todas las secciones obligatorias.
 5. En **Preguntas**, filtra por etapa. Cambia los ejemplos copiados, el objetivo, la respuesta correcta y las dos explicaciones. Para reemplazar todo el conjunto usa la pestaña **JSON** y pulsa **Aplicar JSON al editor**. Puedes descargar la lección actual con el botón de exportación. En **Practice bank / Banco de práctica** elige una estructura y un contexto. Usa `@` para el vocabulario y `___` para la forma correcta. Revisa las diez combinaciones. En el primer contexto puedes incluir otras respuestas válidas, una por línea. Una alternativa para ordenar palabras necesita el mismo número de fichas.
 6. Comprueba la **Vista previa** en español, inglés y en paralelo. Selecciona el ancho móvil para revisar textos largos. Confirma que el ejemplo resuelto no desvela la respuesta de una pregunta puntuable.
@@ -59,13 +59,19 @@ La opción **Deshacer última importación** está disponible mientras ninguna o
 
 Las ediciones del formulario se guardan provisionalmente en la pestaña. Al volver a entrar, selecciona **Recuperar cambios** si corresponde. La importación confirmada es la copia duradera. Evita conservar borradores en dispositivos compartidos.
 
+## Exámenes y puntuación
+
+En **Pages → Past papers and scoring / Páginas → Exámenes y puntuación** puedes cambiar los textos de la calculadora y del simulador, añadir convocatorias y editar enlaces HTTPS a PDF. Cada ejercicio tiene dos modelos, una plantilla opcional, una observación y una lección de repaso. Deja vacío el campo de la plantilla si no existe. La variable `{n}` identifica la pregunta anulada. Los valores numéricos que determinan la nota se definen en `src/lib/learning/exam.js` y requieren revisión técnica si cambia la convocatoria.
+
+En las preguntas de examen, escribe una justificación junto a cada una de las cuatro opciones. Las explicaciones siguen a la opción al cambiar el orden. Comprueba el motivo al modificar una respuesta. En el simulacro, la última pregunta es la reserva. En **Pregunta anulada** deja **Ninguna** salvo que quieras sustituir una de las veinte. Las revisiones solo afectan a intentos nuevos.
+
 ## Añadir contenido
 
-- Para otra ruta, exporta el JSON de **Certificados**, cambia ID, nombre, URL oficial, condición y filas de competencias. Impórtalo como nuevo y publícalo antes de vincular las lecciones.
-- Para otra práctica, exporta el JSON de **Simulacros**. Define `id`, `slug`, `route`, `access`, `minutes`, `description` y `questions`. Prefija cada ID de pregunta con el ID del simulacro y un guion. Usa `group` para agrupar tareas y `passage` para el texto común. La escritura y la expresión oral incluyen `model` y `checklist`. El catálogo las presenta como prácticas por componente.
+- Para otra ruta, exporta el JSON de **Exámenes**, cambia ID, nombre, URL oficial, condición y filas de competencias. Impórtalo como nuevo y publícalo antes de vincular las lecciones.
+- Para otra práctica, exporta el JSON de **Simulacros**. Define `id`, `slug`, `route`, `access`, `minutes`, `description` y `questions`. Prefija cada ID de pregunta con el ID del simulacro y un guion. Usa `group` para agrupar tareas y `passage` para el texto común. Usa la ruta `guardia-civil`, 15 o 20 minutos y 21 preguntas de tipo `single`. Cada opción tiene los campos `id`, `text` y `reason`.
 - En **Mock exams / Simulacros → Questions / Preguntas** puedes cambiar o quitar la imagen de una pregunta. En **Question image / Imagen de la pregunta** los administradores pueden subir archivos y escribir el texto alternativo antes de guardar y revisar el borrador. Las imágenes en Cloudinary se sirven por URL pública. Usa material apto para distribución pública.
 - Los conjuntos de una lección se editan en `sets`. Cada nivel reúne dos bloques editoriales de cinco en una única sesión de diez preguntas. El test final tiene diez preguntas propias. Los identificadores de pregunta pertenecen a un único conjunto. Se pueden añadir otras series completas.
-- El banco de práctica genera traducción, parejas, ordenación de palabras, corrección, diálogo, clasificación, huecos y elección de respuesta. Hay tres dificultades. El alumnado puede tocar y arrastrar las fichas. Los simulacros también admiten ordenación por escrito, asociación y tareas abiertas.
+- El banco de práctica genera traducción, parejas, ordenación de palabras, corrección, diálogo, clasificación, huecos y elección de respuesta. Hay tres dificultades. El alumnado puede tocar y arrastrar las fichas. Estos formatos complementarios se reservan para el refuerzo.
 - En **Avisos**, soporte consulta el identificador y la versión de la pregunta. Corrige la lección mediante una revisión y marca el aviso como resuelto.
 - En **Alumnos**, el administrador puede asignar roles a usuarios verificados. El editor crea y modifica, el revisor publica, soporte gestiona incidencias y facturación puede consultar las referencias de Stripe.
 

@@ -1,3 +1,4 @@
+import { validateExam, validateSiteExam } from "./exam.js";
 import { structure, validateRecipients, ensure } from "./structure.js";
 import { cache } from "react";
 import { conflict, store } from "../db.js";
@@ -124,6 +125,10 @@ export async function saveSite(user, { version, changes }) {
   if (!site || site.v !== version) conflict();
   ensure(changes && typeof changes === "object" && Object.keys(changes).length > 0, "changes");
   for (const [section, input] of Object.entries(changes)) {
+    if (section === "exam") {
+      site.fields.exam = validateExam(input);
+      continue;
+    }
     if (Object.hasOwn(structure, section)) {
       const value = structure[section](input);
       if (section === "forms" && input.items.some((f) => Object.hasOwn(f, "recipient"))) {
@@ -148,6 +153,7 @@ export async function saveSite(user, { version, changes }) {
     if (diagnostic) site.diagnostic = value;
     else site.fields[section] = value;
   }
+  validateSiteExam(site);
   if (site.fields.menus) {
     delete site.fields.general.nav;
     delete site.fields.general.footerLinks;

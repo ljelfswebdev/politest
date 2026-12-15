@@ -62,38 +62,42 @@ export function SaveTopic({ id, initial }) {
   );
 }
 export function Diagnostic({ profiles, initial, date }) {
-  const [route, choose] = useState(initial || "unknown"),
+  const [route, choose] = useState(profiles.length === 1 ? profiles[0].id : initial || "unknown"),
     [examDate, change] = useState(date || "");
   return (
     <div className="panel grid gap-7">
-      <fieldset className="grid gap-3">
-        <legend className="h4 mb-4">¿Qué certificado te interesa?</legend>
-        {[
-          ...profiles,
-          {
-            id: "unknown",
-            title: "Aún no lo sé",
-            description: "Empieza con el contenido común de inglés A2.",
-          },
-        ].map((r) => (
-          <label
-            key={r.id}
-            className="flex cursor-pointer items-center gap-4 rounded-xl border border-line p-4 transition hover:bg-background has-checked:border-secondary has-checked:bg-tint"
-          >
-            <input
-              type="radio"
-              name="route"
-              value={r.id}
-              checked={route === r.id}
-              onChange={() => choose(r.id)}
-            />
-            <span className="grid gap-1">
-              <strong>{r.title}</strong>
-              <span className="body-small text-muted">{r.description}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      {profiles.length === 1 ? (
+        <h2 className="h4">{profiles[0].title}</h2>
+      ) : (
+        <fieldset className="grid gap-3">
+          <legend className="h4 mb-4">¿Qué examen te interesa?</legend>
+          {[
+            ...profiles,
+            {
+              id: "unknown",
+              title: "Aún no lo sé",
+              description: "Empieza con el contenido común de inglés.",
+            },
+          ].map((r) => (
+            <label
+              key={r.id}
+              className="flex cursor-pointer items-center gap-4 rounded-xl border border-line p-4 transition hover:bg-background has-checked:border-secondary has-checked:bg-tint"
+            >
+              <input
+                type="radio"
+                name="route"
+                value={r.id}
+                checked={route === r.id}
+                onChange={() => choose(r.id)}
+              />
+              <span className="grid gap-1">
+                <strong>{r.title}</strong>
+                <span className="body-small text-muted">{r.description}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <label className="field">
         Fecha del examen de inglés (opcional)
         <input type="date" value={examDate} onChange={(e) => change(e.target.value)} />
@@ -104,20 +108,37 @@ export function Diagnostic({ profiles, initial, date }) {
     </div>
   );
 }
-export function PaperStart({ slug, minutes }) {
-  const [timed, set] = useState(false);
+export function PaperStart({ slug, minutes, exam }) {
+  const [duration, set] = useState(exam ? minutes : 0);
+  const timed = duration > 0;
   return (
     <div className="grid gap-5">
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
-        <input type="checkbox" checked={timed} onChange={(e) => set(e.target.checked)} />
-        Usar cronómetro de {minutes} min
-      </label>
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 font-semibold">{exam?.pace || "Cronómetro"}</legend>
+        <div className="flex flex-wrap gap-2">
+          {(exam ? [15, 20, 0] : [minutes, 0]).map((n) => (
+            <label
+              key={n}
+              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line px-3 font-semibold has-checked:border-secondary has-checked:bg-tint"
+            >
+              <input
+                type="radio"
+                name="pace"
+                value={n}
+                checked={duration === n}
+                onChange={() => set(n)}
+              />
+              {n ? n + " min" : "Sin reloj"}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <p className="body-small text-muted">
         {timed
           ? "El reloj no se detiene al salir. Se entregarán las respuestas guardadas cuando termine el tiempo."
           : "Sin límite de tiempo. Puedes salir y continuar más tarde."}
       </p>
-      <Begin data={{ mode: "paper", slug, timed }} gold>
+      <Begin data={{ mode: "paper", slug, timed, minutes: duration }} gold>
         Empezar simulacro
       </Begin>
     </div>

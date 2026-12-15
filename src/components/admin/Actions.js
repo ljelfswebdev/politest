@@ -63,7 +63,7 @@ export function ImportPanel({ source = null, after, existing = false, baseVersio
         <>
           <p className="text-muted">
             {tr(
-              "Admite un tema, un banco de temas, un simulacro o un certificado v1. Máximo 5 MB y 5.000 registros. Los cambios quedan en borrador.",
+              "Admite un tema, un banco de temas, un simulacro o un perfil de examen v1. Máximo 5 MB y 5.000 registros. Los cambios quedan en borrador.",
             )}{" "}
           </p>
           <label className="field">

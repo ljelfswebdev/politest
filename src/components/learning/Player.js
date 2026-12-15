@@ -34,7 +34,7 @@ export function Report({ attempt, id, translation = false }) {
     </div>
   );
 }
-export default function Player({ initial, logged, instructions }) {
+export default function Player({ initial, logged, instructions, exam }) {
   const [a, set] = useState(initial),
     [index, select] = useState(initial.index),
     [values, change] = useState(initial.answers);
@@ -224,7 +224,9 @@ export default function Player({ initial, logged, instructions }) {
           <div className="grid gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-bold text-secondary" ref={heading} tabIndex={-1}>
-                Pregunta {index + 1} de {n}
+                {a.exam && index === n - 1
+                  ? exam.reserve
+                  : "Pregunta " + (index + 1) + " de " + (a.exam ? n - 1 : n)}
               </span>
               <span role="status" className="body-small text-muted">
                 {status}
@@ -268,6 +270,9 @@ export default function Player({ initial, logged, instructions }) {
               {a.flags[id] ? "Marcada" : "Marcar para revisar"}
             </button>
           </div>
+          {a.exam && index === n - 1 && (
+            <p className="body-small rounded-lg bg-tint p-3">{exam.reserveNotice}</p>
+          )}
           {q.passage && (
             <div lang="en" className="rounded-xl bg-background p-5 leading-7 whitespace-pre-line">
               {q.passage}
@@ -298,6 +303,15 @@ export default function Player({ initial, logged, instructions }) {
             disabled={off}
             onCheck={canCheck ? () => move(index, true) : undefined}
           />
+          {q.options && answer && !correction && (
+            <button
+              className="min-h-11 justify-self-start text-sm font-semibold text-secondary underline"
+              disabled={off}
+              onClick={() => input("", true)}
+            >
+              Dejar en blanco
+            </button>
+          )}
           {a.practice &&
             a.stage === "easy" &&
             !correction &&
@@ -351,7 +365,7 @@ export default function Player({ initial, logged, instructions }) {
             {a.questions.map((item, i) => (
               <button
                 key={item.id}
-                aria-label={`Pregunta ${i + 1}${a.flags[item.id] ? ", marcada" : ""}${hasAnswer(item, values[item.id]) ? ", respondida" : values[item.id] ? ", incompleta" : ""}`}
+                aria-label={`${a.exam && i === n - 1 ? exam.reserve : "Pregunta " + (i + 1)}${a.flags[item.id] ? ", marcada" : ""}${hasAnswer(item, values[item.id]) ? ", respondida" : values[item.id] ? ", incompleta" : ""}`}
                 aria-current={index === i ? "step" : undefined}
                 disabled={off}
                 className={
@@ -366,7 +380,7 @@ export default function Player({ initial, logged, instructions }) {
                 }
                 onClick={() => move(i)}
               >
-                {i + 1}
+                {a.exam && i === n - 1 ? "R" : i + 1}
                 {a.flags[item.id] && (
                   <span className="absolute top-1 right-1 size-2 rounded-full bg-tertiary" />
                 )}
@@ -399,7 +413,9 @@ export default function Player({ initial, logged, instructions }) {
           {modal === "exit"
             ? "Podrás retomar el intento desde la misma cuenta o este navegador. " +
               (a.deadline ? "El cronómetro seguirá en marcha." : "")
-            : `Has respondido ${answered} de ${n}. Las preguntas en blanco o incompletas cuentan en el total.`}
+            : a.exam
+              ? `Has respondido ${answered} de ${n}. ${exam.reserveNotice}`
+              : `Has respondido ${answered} de ${n}. Las preguntas en blanco o incompletas cuentan en el total.`}
         </p>
         <div className="flex flex-wrap gap-3">
           <button className="btn btn-primary-outline" onClick={close}>

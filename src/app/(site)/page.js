@@ -17,7 +17,7 @@ export async function generateMetadata() {
     openGraph: {
       title: general.title,
       description: general.description,
-      images: [guest.cover?.url || "/madrid.webp"],
+      images: [guest.cover?.url || "/guardia-civil.webp"],
     },
   };
 }
@@ -114,6 +114,11 @@ export default async function Home() {
               <p className="h5">{sample.prompt}</p>
               <p>{settings.instructions[sample.type]}</p>
               <div className="flex flex-wrap gap-2" lang="en">
+                {sample.options?.map((o) => (
+                  <span key={o.id} className="rounded-lg border border-line p-3 font-semibold">
+                    {o.text}
+                  </span>
+                ))}
                 {sample.tiles?.map((word, i) => (
                   <span className="rounded-lg border border-line p-3 font-semibold" key={i}>
                     {word}

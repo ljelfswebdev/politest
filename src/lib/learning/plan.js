@@ -22,9 +22,27 @@ export function nextTask(history, lessons, user, settings) {
     };
   const last = history.find((a) => a.topic);
   const allowed = lessons.filter((l) => permitted(l, user));
+  if (settings.exam && ["diagnostic", "paper", "mixed"].includes(history[0].mode)) {
+    const missed = history[0].results?.find(
+      (r) => r.correct === false && allowed.some((t) => t.id === r.topic),
+    );
+    const recommended = allowed.find((t) => t.id === missed?.topic);
+    if (recommended)
+      return {
+        title: recommended.title.en,
+        href: "/gramatica/" + recommended.slug + "#" + missed.block,
+        text: settings.exam.player.review,
+      };
+  }
   const latest = allowed.find((l) => l.id === last?.topic);
   if (latest && last.mode === "focus") {
     const next = { easy: "medium", medium: "hard" }[last.stage];
+    if (!next && latest.level === "Examen")
+      return {
+        title: latest.title.en,
+        href: "/gramatica/" + latest.slug + "#practica",
+        text: settings.exam.player.cumulative,
+      };
     return {
       title: latest.title.en,
       href: "/practicar/" + latest.slug + "?tipo=" + last.format + "&nivel=" + (next || "hard"),

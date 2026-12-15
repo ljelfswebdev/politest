@@ -1,3 +1,4 @@
+import { examPath } from "@/lib/learning/exam";
 import { Section, Head, Action } from "@/components/ui/Shared";
 import { Catalog } from "@/components/learning/Catalogue";
 import { session, studyHistory, publicCatalogue } from "@/lib/auth";
@@ -19,8 +20,8 @@ export default async function Page({ searchParams }) {
         label={copy.label}
         title={copy.title}
         aside={
-          <Action href="/requisitos" variant="outline">
-            Comparar exámenes
+          <Action href={data.settings.exam ? examPath : "/requisitos"} variant="outline">
+            {data.settings.exam?.nav || data.settings.requirements.title}
           </Action>
         }
       >

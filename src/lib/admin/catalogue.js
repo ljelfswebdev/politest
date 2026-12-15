@@ -20,7 +20,7 @@ export function describe(pack) {
     title: t.title,
     access: t.access,
     module: t.module,
-    level: t.level || (Number(t.id.slice(1)) <= 12 ? "Bases" : "A2"),
+    level: t.level || (Number(t.id.slice(1)) <= 12 ? "Bases" : "Ampliación"),
     minutes: t.minutes || 8,
     order: t.order ?? (Number(t.id.slice(1)) || 100),
     routes: t.routes || [t.route || t.id],

@@ -1,7 +1,8 @@
+import { score } from "./constants.js";
 import { dayKey, reviewQueue } from "./progress.js";
 import { formats } from "./exercises.js";
 const DAY = 86400000;
-export function studyWeek(history, user, now) {
+export function studyWeek(history, user, now, exam = false) {
   const done = history.filter((a) => a.submitted).sort((a, b) => b.submitted - a.submitted);
   const today = dayKey(now, user.zone);
   const midnight = Date.parse(today + "T00:00Z");
@@ -18,7 +19,9 @@ export function studyWeek(history, user, now) {
   const days = ["L", "M", "X", "J", "V", "S", "D"].map((label, i) => {
     const key = dayKey(monday + i * DAY, "UTC");
     const rows = done.filter((a) => a.localDay === key);
-    const format = ["translation", "pairs", "arrange", "sort", "correction", "dialogue", "gap"][i];
+    const format = exam
+      ? "single"
+      : ["translation", "pairs", "arrange", "sort", "correction", "dialogue", "gap"][i];
     return {
       label,
       key,
@@ -34,6 +37,7 @@ export function studyWeek(history, user, now) {
       results: rows.slice(0, 3).map((a) => ({
         href: "/resultados/" + a._id,
         title: a.title,
+        mark: score(a.score),
         correct: a.score.correct,
         total: a.score.total,
       })),

@@ -56,7 +56,7 @@ export const adminMenu = {
   temario: "Temario",
   preguntas: "Preguntas",
   simulacros: "Simulacros",
-  certificados: "Certificados",
+  certificados: "Exámenes",
   blog: "Blog",
   importar: "Importar JSON",
   informes: "Avisos",

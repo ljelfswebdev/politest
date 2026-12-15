@@ -4,7 +4,7 @@ import { Action } from "../ui/Shared";
 import Icon from "../ui/Icon";
 import { requestTime } from "@/lib/clock";
 import { permitted, hasPlus } from "@/lib/billing/access";
-import { stageList, sectionLink, routeName } from "@/lib/learning/constants";
+import { score, stageList, sectionLink, routeName } from "@/lib/learning/constants";
 import { stageResult, reviewQueue } from "@/lib/learning/progress";
 import { studyWeek } from "@/lib/learning/week";
 import { nextTask } from "@/lib/learning/plan";
@@ -12,10 +12,11 @@ import { StudyTimer } from "./StudyTimer";
 import { Planner } from "./Planner";
 export default function Campus({ history, user, data }) {
   const now = requestTime();
-  const week = studyWeek(history, user, now);
+  const week = studyWeek(history, user, now, !!data.settings.exam);
   const plan = nextTask(history, data.lessons, user, data.settings);
   const done = history.filter((a) => a.submitted);
   const mocks = done.filter((a) => a.mode === "paper").length;
+  const lastExam = done.find((a) => a.exam);
   const remain = user.examDate
     ? Math.round((Date.parse(user.examDate) - Date.parse(week.today)) / 86400000)
     : null;
@@ -35,7 +36,7 @@ export default function Campus({ history, user, data }) {
       <div className="overflow-hidden rounded-panel bg-navy text-white shadow-lift">
         <div className="campus-banner relative isolate grid content-center gap-4">
           <Image
-            src={data.settings.member.cover?.url || "/madrid.webp"}
+            src={data.settings.member.cover?.url || "/guardia-civil.webp"}
             alt=""
             fill
             sizes="(max-width: 1360px) 100vw, 1280px"
@@ -51,6 +52,9 @@ export default function Campus({ history, user, data }) {
           </div>
           <dl className="flex flex-wrap gap-x-5 gap-y-3 text-sm sm:gap-x-10">
             {[
+              ...(lastExam && data.settings.exam
+                ? [[data.settings.exam.player.net, score(lastExam.score)]]
+                : []),
               ["Racha", week.streak + (week.streak === 1 ? " día" : " días")],
               ["Esta semana", week.sessions + (week.sessions === 1 ? " sesión" : " sesiones")],
               remain !== null && remain >= 0

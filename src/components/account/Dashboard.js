@@ -66,7 +66,7 @@ function Trend({ history, user }) {
       </p>
       <div className="flex items-end gap-3 border-b border-line bg-background px-4 pt-4">
         {rows.map((r) => {
-          const pct = Math.round((r.score.correct / r.score.total) * 100);
+          const pct = Math.round(((r.score.net ?? r.score.correct) / r.score.total) * 100);
           return (
             <Link
               className="group flex min-w-0 flex-1 flex-col items-center gap-2 text-xs font-bold text-secondary"
@@ -95,7 +95,7 @@ function Trend({ history, user }) {
               <tr>
                 <th>Fecha</th>
                 <th>Modo</th>
-                <th>Aciertos</th>
+                <th>Resultado</th>
               </tr>
             </thead>
             <tbody>
@@ -305,16 +305,18 @@ export function History({ history, section, params, data, user }) {
         key={url(1)}
         className="grid items-end gap-4 sm:grid-cols-[1fr_1fr_auto]"
       >
-        <SelectField
-          name="ruta"
-          label="Certificado"
-          defaultValue={params.ruta}
-          choices={{
-            "": "Todos",
-            unknown: "Aún no lo sé",
-            ...Object.fromEntries(data.profiles.map((p) => [p.id, p.short])),
-          }}
-        />
+        {data.profiles.length > 1 && (
+          <SelectField
+            name="ruta"
+            label="Examen"
+            defaultValue={params.ruta}
+            choices={{
+              "": "Todos",
+              unknown: "Aún no lo sé",
+              ...Object.fromEntries(data.profiles.map((p) => [p.id, p.short])),
+            }}
+          />
+        )}
         <SelectField
           name="estado"
           label="Estado"

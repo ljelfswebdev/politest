@@ -227,7 +227,7 @@ export default function BlogEditor({ initial, base, canPublish, canUpload, curre
                 disabled={locked || sending}
               />
               <SelectField
-                label={t("Certificado")}
+                label={t("Examen")}
                 choices={choicesIn(t, certificates)}
                 value={post.exam}
                 onChange={(v) => update("exam", v)}

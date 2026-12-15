@@ -51,8 +51,8 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
   const countLabel = papers
     ? items.length === 1
-      ? "simulacro por componente"
-      : "simulacros por componente"
+      ? "simulacro"
+      : "simulacros"
     : items.length === 1
       ? "tema"
       : "temas";
@@ -62,7 +62,12 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
         <SearchForm
           key={query}
           action={root}
-          className="panel grid items-end gap-4 p-5 sm:grid-cols-2 md:grid-cols-3 min-[71.25rem]:grid-cols-[minmax(190px,1.5fr)_minmax(145px,1.05fr)_minmax(160px,1.05fr)_minmax(112px,1fr)_minmax(166px,1.15fr)_auto]"
+          className={
+            data.settings.exam
+              ? "panel grid items-end gap-4 p-5 sm:grid-cols-2 " +
+                (papers ? "lg:grid-cols-[2fr_1fr_1fr_auto]" : "lg:grid-cols-[2fr_1fr_1fr_1fr_auto]")
+              : "panel grid items-end gap-4 p-5 sm:grid-cols-2 md:grid-cols-3 min-[71.25rem]:grid-cols-[minmax(190px,1.5fr)_minmax(145px,1.05fr)_minmax(160px,1.05fr)_minmax(112px,1fr)_minmax(166px,1.15fr)_auto]"
+          }
         >
           <label className="field max-sm:w-full">
             {papers ? "Buscar simulacro" : "Buscar tema"}
@@ -71,28 +76,35 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
               type="search"
               className="leading-6"
               defaultValue={params.q}
-              placeholder={papers ? "Reading, gramática…" : "Present perfect, posesivos…"}
+              placeholder={papers ? "Buscar por título…" : "Present perfect, posesivos…"}
             />
           </label>
-          <SelectField
-            name="ruta"
-            label="Certificado"
-            defaultValue={params.ruta}
-            choices={{ "": "Todos", ...Object.fromEntries(profiles.map((r) => [r.id, r.short])) }}
-          />
-          {papers ? (
+          {profiles.length > 1 && (
             <SelectField
-              label="Duración"
-              name="tiempo"
-              defaultValue={params.tiempo}
-              choices={{ "": "Todas", short: "Hasta 25 min", long: "Más de 25 min" }}
+              name="ruta"
+              label="Examen"
+              defaultValue={params.ruta}
+              choices={{ "": "Todos", ...Object.fromEntries(profiles.map((r) => [r.id, r.short])) }}
             />
+          )}
+          {papers ? (
+            data.settings.exam ? null : (
+              <SelectField
+                label="Duración"
+                name="tiempo"
+                defaultValue={params.tiempo}
+                choices={{ "": "Todas", short: "Hasta 25 min", long: "Más de 25 min" }}
+              />
+            )
           ) : (
             <SelectField
-              label="Dificultad"
+              label={data.settings.exam ? "Itinerario" : "Dificultad"}
               name="nivel"
               defaultValue={params.nivel}
-              choices={{ "": "Todas", Bases: "Bases", A2: "A2", Ampliación: "Ampliación" }}
+              choices={{
+                "": data.settings.exam ? "Todos" : "Todas",
+                ...Object.fromEntries(all.map((t) => [t.level, t.level])),
+              }}
             />
           )}
           <SelectField
@@ -147,6 +159,7 @@ export function Catalog({ data, params = {}, history, user, papers = false, book
             description: papers ? t.description : t.title.es,
             detail: papers ? t.minutes : t.level,
             total: t.count,
+            format: papers && data.settings.exam?.player.format,
             done: count(t),
             complete: status(t),
             last: papers && count(t) ? score(byId.get(t.id)[0].score) : "",

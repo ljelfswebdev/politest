@@ -1,3 +1,4 @@
+import { examPath } from "@/lib/learning/exam";
 import { publicPosts } from "@/lib/blog/posts";
 import { requestTime } from "@/lib/clock";
 import { siteUrl, publicCatalogue } from "@/lib/auth";
@@ -19,7 +20,7 @@ export default async function sitemap() {
     "/precios",
     "/ayuda",
     ...(settings.forms ? ["/contacto"] : []),
-    ...profiles.map((r) => "/certificados/" + r.id),
+    ...(settings.exam ? [examPath] : profiles.map((r) => "/certificados/" + r.id)),
     ...lessons.filter((t) => t.access === "free").map((t) => "/gramatica/" + t.slug),
     ...papers.filter((t) => t.access === "free").map((t) => "/simulacros/" + t.slug),
   ].map((path) => ({ url: siteUrl() + path }));

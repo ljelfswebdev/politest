@@ -16,7 +16,12 @@ const english = {
   Temario: "Lessons",
   Preguntas: "Questions",
   Simulacros: "Mock exams",
-  Certificados: "Certificates",
+  Exámenes: "Exams",
+  Examen: "Exam",
+  Refuerzo: "Extra practice",
+  "Motivo de la opción": "Reason for this option",
+  "Pregunta anulada": "Annulled question",
+  Ninguna: "None",
   "Importar JSON": "Import JSON",
   Avisos: "Reports",
   Alumnos: "Students",
@@ -67,14 +72,14 @@ const english = {
   "Avisos pendientes": "Open reports",
   "Fallos de pago": "Failed payments",
   "Cobertura publicada": "Published content",
-  "Simulacros parciales": "Exam components",
+
   Temas: "Topics",
   de: "of",
   gratis: "free",
   "Acceso gratis": "Free access",
   "Revisar el reparto de acceso": "Review the balance of free and paid content",
-  "Faltan las grabaciones y los exámenes completos de ambos certificados.":
-    "Recordings and full exams are still pending for both certificates.",
+  "Comprueba las bases y las plantillas en cada convocatoria.":
+    "Check the rules and answer keys for each recruitment year.",
   Verificado: "Verified",
   "Sin verificar": "Unverified",
   "Guardar rol": "Save role",
@@ -142,8 +147,8 @@ const english = {
   "Añadir pregunta": "Add question",
   "Guardar borrador": "Save draft",
   "Previsualizar importación": "Preview import",
-  "Admite un tema, un banco de temas, un simulacro o un certificado v1. Máximo 5 MB y 5.000 registros. Los cambios quedan en borrador.":
-    "Import a v1 lesson, lesson bank, exam or certificate. The limit is 5 MB and 5,000 records. Changes are saved as drafts.",
+  "Admite un tema, un banco de temas, un simulacro o un perfil de examen v1. Máximo 5 MB y 5.000 registros. Los cambios quedan en borrador.":
+    "Import a v1 lesson, lesson bank, mock or exam profile. The limit is 5 MB and 5,000 records. Changes are saved as drafts.",
   "Archivo JSON": "JSON file",
   "El archivo supera los 5 MB.": "This file exceeds 5 MB.",
   Modo: "Mode",
@@ -294,7 +299,7 @@ const english = {
     "This record has changed. Reload before continuing.",
   "Acceso restringido.": "Access denied.",
   "Asigna todas las preguntas.": "Assign every question.",
-  "Certificado desconocido.": "Unknown certificate.",
+  "Examen desconocido.": "Unknown exam.",
   "Clave repetida o no permitida.": "Duplicate or invalid key.",
   "Cloudinary no está configurado.": "Cloudinary is not configured.",
   "Cloudinary no pudo guardar la imagen. Comprueba las credenciales y el preset.":
@@ -343,7 +348,7 @@ const english = {
   "Escribe una URL con letras minúsculas, números y guiones.":
     "Use lower-case letters, numbers and hyphens for the URL.",
   "Acción no válida.": "Invalid action.",
-  "Revisa el tema, el certificado y la ilustración.": "Check the category, exam and illustration.",
+  "Revisa el tema, el examen y la ilustración.": "Check the category, exam and illustration.",
   "Elige una fecha futura válida de Madrid. Evita la hora del cambio de horario.":
     "Choose a valid future time in Madrid. Avoid the hour when the clocks change.",
   Artículos: "Posts",
@@ -354,7 +359,7 @@ const english = {
   "Plan de estudio": "Study plan",
   Gramática: "Grammar",
   "Técnicas de examen": "Exam techniques",
-  "Inglés A2": "General A2",
+
   Calendario: "Calendar",
   Conversación: "Conversation",
   Cuaderno: "Notebook",
@@ -364,7 +369,7 @@ const english = {
   Lectura: "Reading",
   Mapa: "Map",
   Categoría: "Category",
-  Certificado: "Certificate",
+
   Ilustración: "Illustration",
   Autor: "Author",
   Extracto: "Excerpt",

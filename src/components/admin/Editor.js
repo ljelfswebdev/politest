@@ -446,7 +446,7 @@ function Questions({ pack, change, bank = "questions", imageReady, onBusy }) {
                 </p>
               )}
               {q.options?.map((opt, n) => (
-                <div className="flex items-end gap-2 [&>label]:grow" key={opt.id}>
+                <div className="flex flex-wrap items-end gap-2 [&>label]:grow" key={opt.id}>
                   <Field
                     label={tr("Opción") + " " + (n + 1)}
                     value={opt.text}
@@ -454,6 +454,18 @@ function Questions({ pack, change, bank = "questions", imageReady, onBusy }) {
                       save({ options: q.options.map((o, j) => (j === n ? { ...o, text } : o)) })
                     }
                   />
+                  {(opt.reason !== undefined ||
+                    pack.topic?.level === "Examen" ||
+                    pack.route === "guardia-civil") && (
+                    <Field
+                      label={tr("Motivo de la opción") + " " + (n + 1)}
+                      value={opt.reason}
+                      long
+                      onChange={(reason) =>
+                        save({ options: q.options.map((o, j) => (j === n ? { ...o, reason } : o)) })
+                      }
+                    />
+                  )}
                   <input
                     aria-label={tr("Marcar correcta la opción") + " " + (n + 1)}
                     className="mb-4"
@@ -610,8 +622,13 @@ export default function Editor({
                 />
                 <Field
                   label={tr("Dificultad")}
-                  options={{ Bases: "Bases", A2: "A2", Ampliación: "Ampliación" }}
-                  value={t.level || "A2"}
+                  options={{
+                    Bases: "Bases",
+                    Ampliación: "Ampliación",
+                    Examen: tr("Examen"),
+                    Refuerzo: tr("Refuerzo"),
+                  }}
+                  value={t.level || "Bases"}
                   onChange={(level) => update({ level })}
                 />
                 <Field
@@ -670,6 +687,17 @@ export default function Editor({
                   onChange={(v) => change({ ...p, [k]: k === "minutes" ? Number(v) : v })}
                 />
               ))}
+          {tab === "main" && p.route === "guardia-civil" && (
+            <Field
+              label={tr("Pregunta anulada")}
+              value={String(p.annulled || 0)}
+              options={{
+                0: tr("Ninguna"),
+                ...Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, String(i + 1)])),
+              }}
+              onChange={(v) => change({ ...p, annulled: Number(v) })}
+            />
+          )}
           {tab === "blocks" && t && (
             <>
               {duplicate && (

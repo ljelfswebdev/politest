@@ -1,9 +1,10 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Section, Head, Action, Back } from "@/components/ui/Shared";
 
 import { publicCatalogue } from "@/lib/auth";
 async function profile(params) {
   const { slug } = await params;
+  if ((await publicCatalogue()).settings.exam) permanentRedirect("/requisitos");
   const p = (await publicCatalogue()).profiles.find((p) => p.id === slug);
   if (!p) notFound();
   return p;

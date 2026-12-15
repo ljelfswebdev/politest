@@ -24,7 +24,7 @@ export default function HomeBanner({ banner: b, member, person, next, resume, pr
     >
       <div className="absolute inset-0 -z-20 max-md:max-h-[56%]">
         <Image
-          src={b.cover?.url || "/madrid.webp"}
+          src={b.cover?.url || "/guardia-civil.webp"}
           alt=""
           fill
           fetchPriority={preview ? "auto" : "high"}

@@ -120,7 +120,10 @@ test("Spanish search, combined filters, sort order and paging work together", as
   await seedBlog();
   const rows = await publicPosts(now);
   assert.equal(slugify("¿Qué día? Inglés A2"), "que-dia-ingles-a2");
-  assert.equal(filteredPosts(rows, { tema: "examen", examen: "aptis", q: "NUMEROS" }).total, 1);
+  assert.equal(
+    filteredPosts(rows, { tema: "examen", examen: "guardia-civil", q: "NUMEROS" }).total,
+    1,
+  );
   assert.equal(filteredPosts(rows, { q: "futbolxyz" }).total, 0);
   assert.equal(filteredPosts(rows, { orden: "antiguos" }).posts[0]._id, articles.at(-1).slug);
   assert.equal(filteredPosts(rows, { pagina: "10" }).posts.length, 3);

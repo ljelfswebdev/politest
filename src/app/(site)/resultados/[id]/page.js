@@ -1,5 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "@/components/SiteLink";
+import { siteFields } from "@/lib/admin/site";
+import { scoredQuestions, scoreLabel } from "@/lib/learning/exam";
 import { session } from "@/lib/auth";
 import { owned } from "@/lib/learning/attempts";
 import { correction, marks } from "@/lib/learning/assessment";
@@ -24,6 +26,9 @@ export default async function Page({ params, searchParams }) {
   if (!a.submitted) redirect("/intentos/" + id);
   const access = permitted(a, user);
   const s = a.score;
+  const counted = a.exam ? scoredQuestions(a.questions, a.exam.annulled) : a.questions;
+  const copy = (a.exam || a.cumulative) && (await siteFields()).exam?.player;
+  const origin = a.questions.find((q) => q.topicId === a.topic) || a.questions[0];
   const focus = a.mode === "focus" && a.topic && a.format;
   const nextLevel = focus && { easy: "medium", medium: "hard" }[a.stage];
   const second =
@@ -35,22 +40,29 @@ export default async function Page({ params, searchParams }) {
       "fallos",
       "Errores",
       (q) =>
+        counted.includes(q) &&
         !q.checklist &&
         answered(q, a.answers[q.id]) &&
         !a.results.find((r) => r.id === q.id)?.correct,
     ],
-    ["blanco", "En blanco", (q) => !q.checklist && !answered(q, a.answers[q.id])],
+    [
+      "blanco",
+      "En blanco",
+      (q) => counted.includes(q) && !q.checklist && !answered(q, a.answers[q.id]),
+    ],
     ["marcadas", "Marcadas", (q) => a.flags[q.id]],
   ];
   const filter = filters.find((f) => f[0] === review) || filters[0];
-  const groups = [...new Set(a.questions.map((q) => q.group || q.slug))];
+  const groups = [...new Set(counted.map((q) => q.group || q.slug))];
   return (
     <Section layout="mx-auto grid max-w-[970px] gap-6">
       <Head label="Resultados" title={a.title} />
       <div className="motion-card grid gap-6 rounded-panel bg-navy p-6 text-white md:p-9">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="text-cloud">Preguntas objetivas</span>
+            <span className="text-cloud">
+              {a.exam ? copy.net : a.cumulative && copy ? copy.cumulative : "Preguntas objetivas"}
+            </span>
             <p className="h2 mt-2">{score(s)}</p>
           </div>
           <div className="grid grid-cols-3 gap-4 text-center text-sm md:gap-8">
@@ -66,8 +78,19 @@ export default async function Page({ params, searchParams }) {
             ))}
           </div>
         </div>
+        {a.exam && (
+          <div className="grid gap-2 border-t border-white/20 pt-4">
+            <strong className="h4 text-tertiary">{scoreLabel(s, copy)}</strong>
+            <p>{copy.formula}</p>
+            <p>{copy.threshold}</p>
+            <p>
+              {a.exam.annulled ? copy.substitution.replace("{n}", a.exam.annulled) : copy.noReserve}
+            </p>
+          </div>
+        )}
         <p className="body-small text-cloud">
-          {Math.ceil((a.submitted - a.started) / 60000)} min ·{" "}
+          {Math.floor((a.submitted - a.started) / 60000)} min{" "}
+          {Math.floor((a.submitted - a.started) / 1000) % 60} s ·{" "}
           {a.timed ? "Con cronómetro" : "Sin cronómetro"}
           {a.usedHints ? " · Con pistas" : ""}
           {a.repeat ? " · Con repeticiones" : ""}
@@ -85,6 +108,11 @@ export default async function Page({ params, searchParams }) {
       {access ? (
         <>
           <div className="flex flex-wrap gap-3">
+            {a.exam && s.incorrect > 0 && (
+              <Action href={"/resultados/" + id + "?ver=fallos#correccion"} variant="gold">
+                Revisar errores
+              </Action>
+            )}
             {second && (
               <Begin data={{ mode: "lesson", topic: a.topic, stage: a.stage, previous: id }} gold>
                 Continuar al segundo bloque
@@ -93,18 +121,14 @@ export default async function Page({ params, searchParams }) {
             {focus && nextLevel && (
               <Action
                 variant="gold"
-                href={
-                  "/practicar/" + a.questions[0].slug + "?tipo=" + a.format + "&nivel=" + nextLevel
-                }
+                href={"/practicar/" + origin.slug + "?tipo=" + a.format + "&nivel=" + nextLevel}
               >
                 Subir a {stages[nextLevel]}
               </Action>
             )}
             {focus ? (
               <Action
-                href={
-                  "/practicar/" + a.questions[0].slug + "?tipo=" + a.format + "&nivel=" + a.stage
-                }
+                href={"/practicar/" + origin.slug + "?tipo=" + a.format + "&nivel=" + a.stage}
                 variant="outline"
               >
                 Cambiar ejercicio o nivel
@@ -114,7 +138,7 @@ export default async function Page({ params, searchParams }) {
                 Volver al simulacro
               </Action>
             ) : a.topic ? (
-              <Action href={"/gramatica/" + a.questions[0].slug + "#practica"} variant="outline">
+              <Action href={"/gramatica/" + origin.slug + "#practica"} variant="outline">
                 Volver a los niveles
               </Action>
             ) : (
@@ -128,40 +152,42 @@ export default async function Page({ params, searchParams }) {
               </Action>
             )}
           </div>
-          <h2 className="h3">Resultados por área</h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            {groups.map((g) => {
-              const qs = a.questions.filter((q) => (q.group || q.slug) === g);
-              const totals = marks(qs, a.answers);
-              const first = qs.find((q) => !correction(q, a.answers[q.id]).correct) || qs[0];
-              return (
-                <div className="panel grid gap-3 p-5" key={g}>
-                  <h3 className="h5 capitalize">{g?.replaceAll("-", " ")}</h3>
-                  <p>
-                    {totals.total
-                      ? "Has acertado " + totals.correct + " de " + totals.total + " preguntas."
-                      : "Autoevaluación guiada"}
-                  </p>
-                  {first.slug && (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Link
-                        className="text-link"
-                        href={"/gramatica/" + first.slug + "#" + first.block}
-                      >
-                        Repasar la regla
-                      </Link>
-                      <Begin
-                        small
-                        data={{ mode: "retry", topic: first.topicId, objective: first.objective }}
-                      >
-                        Practicar de nuevo
-                      </Begin>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <details open={!a.exam && groups.length <= 4} className="grid gap-4">
+            <summary className="h4 cursor-pointer py-3">Resultados por área</summary>
+            <div className="grid gap-4 md:grid-cols-2">
+              {groups.map((g) => {
+                const qs = counted.filter((q) => (q.group || q.slug) === g);
+                const totals = marks(qs, a.answers);
+                const first = qs.find((q) => !correction(q, a.answers[q.id]).correct) || qs[0];
+                return (
+                  <div className="panel grid gap-3 p-5" key={g}>
+                    <h3 className="h5 capitalize">{g?.replaceAll("-", " ")}</h3>
+                    <p>
+                      {totals.total
+                        ? "Has acertado " + totals.correct + " de " + totals.total + " preguntas."
+                        : "Autoevaluación guiada"}
+                    </p>
+                    {first.slug && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Link
+                          className="text-link"
+                          href={"/gramatica/" + first.slug + "#" + first.block}
+                        >
+                          Repasar la regla
+                        </Link>
+                        <Begin
+                          small
+                          data={{ mode: "retry", topic: first.topicId, objective: first.objective }}
+                        >
+                          Practicar de nuevo
+                        </Begin>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </details>
           <h2 id="correccion" className="h3 scroll-mt-24">
             Corrección pregunta a pregunta
           </h2>
@@ -184,7 +210,8 @@ export default async function Page({ params, searchParams }) {
             return (
               <article className="panel grid gap-4" key={q.id}>
                 <Tag tone={c.correct === null ? "grey" : c.correct ? "green" : "red"}>
-                  {i + 1} ·{" "}
+                  {a.exam && i === a.questions.length - 1 ? copy.reserve : i + 1} ·{" "}
+                  {!counted.includes(q) && copy.excluded + " · "}
                   {c.correct === null
                     ? "Autoevaluación"
                     : c.correct

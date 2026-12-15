@@ -22,7 +22,7 @@ export default function CatalogueCards({ items, papers, root, suffix }) {
           </div>
           <div className="grid gap-1">
             <span className="body-small font-semibold text-muted">{t.group}</span>
-            <h2 className="h4" lang="en">
+            <h2 className="h4" lang={papers ? "es" : "en"}>
               {t.title}
             </h2>
             <p className="text-muted">{t.description}</p>
@@ -30,7 +30,7 @@ export default function CatalogueCards({ items, papers, root, suffix }) {
           <div className="mt-auto grid gap-3 pt-2">
             {papers ? (
               <p className="body-small">
-                {t.detail} min · {t.total} tareas
+                {t.detail} min · {t.format || t.total + " preguntas"}
                 {t.last ? " · Último " + t.last : ""}
               </p>
             ) : (

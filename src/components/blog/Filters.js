@@ -18,7 +18,7 @@ export default function Filters({ q, tema, examen, orden }) {
           name="q"
           defaultValue={q}
           maxLength={100}
-          placeholder="Ej. present perfect, speaking…"
+          placeholder="Ej. present perfect, question tags…"
           className="leading-6"
         />
       </label>
@@ -41,7 +41,7 @@ export default function Filters({ q, tema, examen, orden }) {
         />
         <SelectField
           name="examen"
-          label="Certificado"
+          label="Examen"
           choices={{ "": "Todos", ...certificates }}
           defaultValue={examen}
         />

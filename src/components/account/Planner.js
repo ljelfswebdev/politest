@@ -51,7 +51,7 @@ export function Planner({ week, goal }) {
           >
             <Icon name="circle" className="text-success" size={16} />
             <span className="grow">{row.title}</span>
-            <span>{row.total ? row.correct + "/" + row.total : "Revisar"}</span>
+            <span>{row.total ? row.mark : "Revisar"}</span>
           </Link>
         ))}
         {d.count > 3 && (

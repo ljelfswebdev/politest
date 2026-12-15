@@ -1,12 +1,12 @@
 import { testData } from "./fixtures.js";
 import { conflict } from "../src/lib/db.js";
-export function testStore({ empty = false, posts = false } = {}) {
+export function testStore({ empty = false, posts = false, snapshot = undefined } = {}) {
   const collections = {};
   function table(name) {
     return (collections[name] ||= new Map());
   }
   if (!empty) {
-    const data = testData();
+    const data = snapshot ?? testData();
     table("catalogues").set("main", { _id: "main", items: data.items, v: 0 });
     table("site").set("main", {
       _id: "main",

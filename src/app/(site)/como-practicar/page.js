@@ -19,7 +19,7 @@ export default async function HowTo({ searchParams }) {
   } = await publicCatalogue();
   const t = tema && lessons.find((t) => t.id === tema);
   const suffix = t ? "&tema=" + t.id + "&nivel=" + encodeURIComponent(nivel || "easy") : "";
-  const current = Object.hasOwn(formats, tipo) ? tipo : "arrange";
+  const current = Object.hasOwn(formats, tipo) ? tipo : "single";
   const destination =
     "/practicar" +
     (t ? "/" + t.slug : "") +
@@ -70,17 +70,7 @@ export default async function HowTo({ searchParams }) {
         </div>
         <div className="panel grid content-start gap-3">
           <h2 className="h4">{c.otherTitle}</h2>
-          {Object.entries({
-            match: "Asociación",
-            order: "Orden por escrito",
-            writing: "Expresión escrita",
-            speaking: "Expresión oral",
-          }).map(([id, label]) => (
-            <p key={id}>
-              <b>{label}. </b>
-              {instructions[id]}
-            </p>
-          ))}
+          <p>{instructions.single}</p>
           <p>{c.notice}</p>
         </div>
       </div>

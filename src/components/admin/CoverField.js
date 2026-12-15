@@ -63,7 +63,7 @@ export default function CoverField({
                 ? "aspect-[5/3] w-full rounded-xl object-cover"
                 : "aspect-[5/2] w-full rounded-xl object-cover"
           }
-          src={cover?.url || "/madrid.webp"}
+          src={cover?.url || "/guardia-civil.webp"}
           width={1080}
           height={432}
           sizes="(max-width:768px) 90vw, 860px"

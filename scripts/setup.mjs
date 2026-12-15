@@ -30,15 +30,9 @@ async function run() {
     if (!e.NEXT_PUBLIC_SITE_URL?.startsWith("https://")) blockers.push("Dominio HTTPS");
     if (!e.AUTH_SECRET || e.AUTH_SECRET.length < 32) blockers.push("Secreto de sesión");
     const { lessons, papers } = await published(await catalogue());
-    console.log(
-      "Catálogo publicado",
-      lessons.length,
-      "temas",
-      papers.length,
-      "simulacros por componente",
-    );
+    console.log("Catálogo publicado", lessons.length, "temas", papers.length, "simulacros");
     blockers.push(
-      "Verificar el banco editorial y producir los exámenes completos con audio",
+      "Revisar las opciones, las soluciones y las bases de la convocatoria",
       "Revisión legal y fiscal antes de activar cobros",
     );
     if (blockers.length) {

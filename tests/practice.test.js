@@ -1,9 +1,8 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { testData } from "./fixtures.js";
+import { testData, snapshotData } from "./fixtures.js";
 import { testStore } from "./adapter.js";
-function baseline() {
-  const data = testData();
+function baseline(data = testData()) {
   return {
     doc: { items: data.items },
     byHash: new Map(data.revisions.map((r) => [r._id, r.pack])),
@@ -166,8 +165,11 @@ test("all 60 topic banks, every level and all 48,000 playable answer keys", () =
   const en = new Set(),
     es = new Set(),
     ids = new Set();
-  const data = baseline();
-  const lessons = Object.values(data.doc.items).filter((i) => i.live?.kind === "lesson");
+  const snapshot = snapshotData();
+  const data = baseline(snapshot);
+  const lessons = Object.values(data.doc.items).filter(
+    (i) => i.live?.kind === "lesson" && data.byHash.get(i.live.hash).patterns,
+  );
   assert.equal(lessons.length, 60);
   assert.equal(lessons.filter((i) => i.live.access === "free").length, 18);
   for (const item of lessons) {
@@ -176,7 +178,7 @@ test("all 60 topic banks, every level and all 48,000 playable answer keys", () =
       const used = new Set();
       for (const stage of difficulties)
         for (let round = 0; round < roundCount(stage); round++) {
-          const qs = practiceRound(pack, type, stage, round, testData().fields);
+          const qs = practiceRound(pack, type, stage, round, snapshot.fields);
           assert.equal(qs.length, 10);
           const patterns = new Set();
           for (const [n, q] of qs.entries()) {

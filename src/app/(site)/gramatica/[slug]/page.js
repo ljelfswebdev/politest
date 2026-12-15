@@ -29,6 +29,7 @@ export default async function Page({ params, searchParams }) {
     studyHistory(),
     searchParams,
   ]);
+  const exam = (await publicCatalogue()).settings.exam;
   const allowed = permitted(t, user);
   const pack = allowed ? await revision(t.hash) : null;
   return (
@@ -116,10 +117,15 @@ export default async function Page({ params, searchParams }) {
                   <Tag tone={result.done ? "green" : "grey"}>
                     {result.done ? "Completado" : "Nivel " + (i + 1)}
                   </Tag>
-                  <h3 className="h4">{label}</h3>
+                  <h4 className="h4">
+                    {i === 3 && t.level === "Examen" && exam ? exam.player.cumulative : label}
+                  </h4>
                   <p className="body-small text-muted">
                     {i === 3 ? "10 preguntas sin pistas" : "10 preguntas"} · {i + 4} min aprox.
                   </p>
+                  {i === 3 && t.level === "Examen" && exam && (
+                    <p className="body-small">{exam.player.mix}</p>
+                  )}
                   {result.done && (
                     <p className="text-sm">
                       Último {score(result.latest)}

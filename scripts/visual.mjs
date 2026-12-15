@@ -11,7 +11,7 @@ function staticBody(html) {
     .replace(/src="\/_next\/image\?url=%2F([^&]+)&[^"]+"/gi, 'src="$1"')
     .replace(/ href="[^"]*"/g, ' href="#" tabindex="-1"');
 }
-export async function writeReview(pages) {
+export async function writeReview(pages, destination = "reports/Politest-QA.html") {
   const css = fs
     .readdirSync(".next/static/css")
     .filter((p) => p.endsWith(".css"))
@@ -34,7 +34,7 @@ export async function writeReview(pages) {
     views,
     css,
     className,
-    image: data("public/madrid.webp", "image/webp"),
+    image: data("public/guardia-civil.webp", "image/webp"),
   }).replaceAll("<", "\\u003c");
   const output = `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Politest · Revisión visual</title>
  <style>*{box-sizing:border-box}body{margin:0;background:#e6ecf6;color:#102342;font:15px system-ui}header,nav{display:flex;align-items:center;gap:12px;overflow:auto;white-space:nowrap;padding:12px 18px}header{background:#102342;color:white}nav{background:white;border-bottom:1px solid #dbe3ef}b{font-size:21px}span{color:#ffbe32}button{font:inherit;border:1px solid #dbe3ef;border-radius:7px;background:white;color:#102342;min-height:44px;padding:9px 14px;cursor:pointer}button[aria-pressed=true]{background:#2055d6;color:white;border-color:transparent}header button[aria-pressed=true]{color:#102342;background:#ffbe32}#width{display:flex;gap:8px}main{display:flex;justify-content:center;gap:20px;width:max-content;min-width:100%;padding:16px}iframe{border:0;border-radius:10px;background:white;height:calc(100dvh - 206px);min-height:460px}p{margin:0 18px;padding-top:10px}</style>
@@ -60,12 +60,12 @@ export async function writeReview(pages) {
  for(const w of width.value==="compare"?[1280,390]:[Number(width.value)]){
  const frame=document.createElement("iframe");frame.title=views[picker.value][0];frame.setAttribute("sandbox","")
  frame.style.width=w?w+"px":frame.title==="Menú móvil"?"min(390px, calc(100vw - 36px))":"calc(100vw - 36px)"
- frame.srcdoc='<!doctype html><html lang="es" data-theme="'+theme.value+'" class="'+className+'"><meta charset="utf-8"><style>'+css+'button,input,a,form{pointer-events:none}</style><body>'+views[picker.value][1].replaceAll('src="madrid.webp"','src="'+image+'"')+'</body></html>'
+ frame.srcdoc='<!doctype html><html lang="es" data-theme="'+theme.value+'" class="'+className+'"><meta charset="utf-8"><style>'+css+'button,input,a,form{pointer-events:none}</style><body>'+views[picker.value][1].replaceAll('src="guardia-civil.webp"','src="'+image+'"')+'</body></html>'
  main.append(frame)
  }}
  render()
  </script></html>`;
   fs.mkdirSync("reports", { recursive: true });
-  fs.writeFileSync("reports/Politest-QA.html", output);
+  fs.writeFileSync(destination, output);
   console.log(views.length, "vistas de revisión visual");
 }

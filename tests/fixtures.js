@@ -111,7 +111,7 @@ function synthetic() {
     _id: ["plan-ingles-a2-cuatro-semanas", "listening-aptis-numeros-horas"][i] || "test-post-" + i,
     title: i === 1 ? "Números" : "Test " + i,
     category: i === 1 ? "examen" : "estudio",
-    exam: i === 1 ? "aptis" : "general",
+    exam: i === 1 ? "guardia-civil" : "general",
     art: "timer",
     excerpt: "Test excerpt",
     body: "Test ".repeat(280),
@@ -233,9 +233,13 @@ function synthetic() {
   delete fields.general.footerLinks;
   return { format: "politest-1", items, revisions, posts, media: [], diagnostic, fields };
 }
-let cache;
+let cache, external;
+// Unit tests that mutate specific legacy records must stay synthetic. The
+// catalogue, route and generated bank checks opt into a private snapshot.
 export function testData() {
-  return (cache ??= process.env.POLITEST_TEST_SNAPSHOT
-    ? JSON.parse(readFileSync(process.env.POLITEST_TEST_SNAPSHOT, "utf8"))
-    : synthetic());
+  return (cache ??= synthetic());
+}
+export function snapshotData() {
+  const path = process.env.POLITEST_TEST_SNAPSHOT;
+  return path ? (external ??= JSON.parse(readFileSync(path, "utf8"))) : testData();
 }

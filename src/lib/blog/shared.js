@@ -5,9 +5,8 @@ export const categories = {
   examen: "Técnicas de examen",
 };
 export const certificates = {
-  general: "Inglés A2",
-  cambridge: "Cambridge A2 Key",
-  aptis: "Aptis ESOL",
+  general: "Técnica general",
+  "guardia-civil": "Guardia Civil",
 };
 export const artwork = {
   planner: "Calendario",

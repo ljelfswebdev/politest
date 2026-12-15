@@ -1,3 +1,4 @@
+import { validateSiteExam } from "./exam.js";
 import { structure } from "./structure.js";
 import { createHash } from "node:crypto";
 import { store } from "../db.js";
@@ -61,6 +62,7 @@ export function validateBackup(data) {
     validate(data.fields[name]);
   }
   if (data.fields.forms?.items.some((f) => Object.hasOwn(f, "recipient"))) fail();
+  validateSiteExam(data);
   const profiles = data.revisions.map((r) => r.pack).filter((p) => p.kind === "route");
   const media = new Map(data.media.map((image) => [image._id, image.url]));
   const hashes = new Map();

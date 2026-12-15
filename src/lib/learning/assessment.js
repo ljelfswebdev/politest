@@ -70,7 +70,7 @@ export function publicQuestion(q) {
     id,
     prompt,
     type,
-    options,
+    options: options?.map(({ id, text }) => ({ id, text })),
     passage,
     group,
     image,
@@ -106,6 +106,9 @@ export function correction(q, value) {
       ? q.accepted.slice(1)
       : undefined,
     answer: solution(q),
+    reasoning: q.options?.some((o) => o.reason)
+      ? q.options.map((o) => ({ text: o.text, reason: o.reason, correct: o.id === q.answer }))
+      : undefined,
     given: answerText(q, value) || "Sin responder",
     feedback: q.feedback,
     checklist: q.checklist,
@@ -157,11 +160,19 @@ export function project(a) {
     deadline: a.deadline,
     serverTime: Date.now(),
     index: a.index,
-    questions: a.questions.map(publicQuestion),
+    questions: a.questions.map((q) => {
+      const question = publicQuestion(q);
+      // Do not identify the grammar rule during a mock.
+      if (a.exam || a.cumulative)
+        return { ...question, group: undefined, slug: undefined, topicId: undefined };
+      return question;
+    }),
     flags: a.flags,
     answers: a.answers,
     v: a.v,
     practice: a.practice,
+    exam: !!a.exam,
+    cumulative: a.cumulative,
     repeat: a.repeat,
     submitted: false,
     hints: Object.fromEntries(

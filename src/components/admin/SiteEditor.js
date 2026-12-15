@@ -10,7 +10,9 @@ import { formats } from "@/lib/learning/exercises";
 import Tabs from "./Tabs";
 import { MenuEditor, FormsEditor } from "./CollectionEditors";
 
+import { examLabels, emptySession } from "@/lib/admin/exam-labels";
 const labels = {
+  ...examLabels,
   contact: ["Contact", "Contacto"],
   helpTitle: ["Help heading", "Título de ayuda"],
   helpText: ["Help text", "Texto de ayuda"],
@@ -43,7 +45,7 @@ const labels = {
   paperCount: ["Mock exam count · {n}", "Número de simulacros · {n}"],
   progress: ["Progress", "Progreso"],
   button: ["Button", "Botón"],
-  certificateLabel: ["Certificate label", "Etiqueta del certificado"],
+  certificateLabel: ["Exam label", "Etiqueta del examen"],
   formatLinkText: ["Exam format link text", "Texto del enlace al formato del examen"],
   formatTitle: ["Exam format heading", "Título del formato del examen"],
   shortSource: ["Short source label", "Nombre corto de la fuente"],
@@ -74,7 +76,7 @@ const labels = {
   general: ["Site, menus and footer", "Sitio, menús y pie"],
   listings: ["Listing pages", "Páginas de listado"],
   pricing: ["Plans and pricing", "Planes y precios"],
-  requirements: ["Requirements and certificates", "Requisitos y certificados"],
+  requirements: ["Exam rules", "Normas del examen"],
   diagnosticPage: ["Diagnostic introduction", "Introducción al diagnóstico"],
   diagnostic: ["Diagnostic questions", "Preguntas del diagnóstico"],
   guide: ["How to practise", "Cómo practicar"],
@@ -124,13 +126,13 @@ const labels = {
   practice: ["Practice", "Práctica"],
   mocks: ["Mock exams", "Simulacros"],
   showFeatures: ["Show resources", "Mostrar recursos"],
-  showExams: ["Show certificates", "Mostrar certificados"],
+  showExams: ["Show exam details", "Mostrar el examen"],
   showSteps: ["Show how it works", "Mostrar cómo funciona"],
   showPlans: ["Show plans", "Mostrar planes"],
   showFaq: ["Show FAQs", "Mostrar preguntas frecuentes"],
   showEnd: ["Show final call to action", "Mostrar llamada final"],
-  examLabel: ["Certificate label", "Etiqueta del certificado"],
-  examTitle: ["Certificate heading", "Título del certificado"],
+  examLabel: ["Exam label", "Etiqueta del examen"],
+  examTitle: ["Exam heading", "Título del examen"],
   compare: ["Comparison link text", "Texto de comparación"],
   compareLink: ["Comparison link", "Enlace de comparación"],
   help: ["Help prompt", "Pregunta de ayuda"],
@@ -190,6 +192,7 @@ function EditValue({ field, value, change, en, label, choices }) {
   }
   if (Array.isArray(value)) {
     const repeat = ["faq", "sections"].includes(field);
+    const sessions = field === "sessions";
     return (
       <div className="col-span-full grid min-w-0 gap-3">
         <h3 className="h5">{title}</h3>
@@ -241,17 +244,29 @@ function EditValue({ field, value, change, en, label, choices }) {
                     </button>
                   </>
                 ) : (
-                  <EditorGrid value={v} change={update} en={en} />
+                  <>
+                    <EditorGrid value={v} change={update} en={en} />
+                    {sessions && (
+                      <button
+                        type="button"
+                        className="text-link justify-self-start"
+                        disabled={value.length < 2}
+                        onClick={() => change(value.filter((_, k) => k !== i))}
+                      >
+                        {en ? "Remove" : "Quitar"}
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </details>
           );
         })}
-        {repeat && value.length < 20 && (
+        {(sessions ? value.length < 100 : repeat && value.length < 20) && (
           <button
             type="button"
             className="btn btn-primary-outline justify-self-start"
-            onClick={() => change([...value, ["", ""]])}
+            onClick={() => change([...value, sessions ? { ...emptySession } : ["", ""]])}
           >
             {en ? "Add row" : "Añadir fila"}
           </button>

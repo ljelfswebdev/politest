@@ -5,6 +5,18 @@ import { Action, Label, Section, IconTile, Tag } from "./ui/Shared";
 import { hasPlus, tierOverride } from "@/lib/billing/access";
 import { price } from "@/lib/learning/constants";
 export function Comparison({ profiles }) {
+  if (profiles.length === 1)
+    return (
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {profiles[0].parts.map(([part, value, detail]) => (
+          <div className="panel grid content-start gap-3 p-6" key={part}>
+            <h3 className="h5">{part}</h3>
+            <strong className="h3 text-secondary">{value}</strong>
+            <p className="text-muted">{detail}</p>
+          </div>
+        ))}
+      </div>
+    );
   return (
     <div className="grid gap-6 md:grid-cols-2">
       {profiles.map((r, i) => (

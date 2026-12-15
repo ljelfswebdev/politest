@@ -1,3 +1,4 @@
+import { examRoute, scoredCount } from "../learning/exam.js";
 import { sentence } from "../learning/practice-bank.js";
 import { tilesFor } from "../learning/exercises.js";
 import { RequestError } from "../request-error.js";
@@ -192,7 +193,8 @@ export function validateQuestion(q, path, topic, paper = false) {
     list(q.options, path + ".options", 10);
     ensure(q.options.length >= 2 && !q.accepted, path + ".options");
     for (const opt of q.options) {
-      shape(opt, "id text", path);
+      shape(opt, "id text reason", path);
+      if (opt.reason !== undefined) value(opt.reason, path + ".options.reason", 450);
       key(opt.id, path + ".options.id");
       value(opt.text, path + ".options.text");
     }
@@ -249,6 +251,14 @@ export function validateQuestion(q, path, topic, paper = false) {
       );
   }
 }
+export function validateExamQuestion(q, path) {
+  ensure(
+    q.type === "single" && q.options?.length === 4 && q.options.some((o) => o.id === q.answer),
+    path,
+    "Se necesitan cuatro opciones y una respuesta correcta.",
+  );
+  for (const o of q.options) value(o.reason, path + ".options.reason", 450);
+}
 export function validateLesson(pack, profiles = []) {
   const t = pack?.topic;
   shape(pack, "schemaVersion kind topic questions sets drills patterns", "lesson");
@@ -268,9 +278,10 @@ export function validateLesson(pack, profiles = []) {
   ensure(
     t.routes.every((id) => profiles.some((r) => r.id === id)),
     "topic.routes",
-    "Certificado desconocido.",
+    "Examen desconocido.",
   );
-  if (t.level !== undefined) ensure(["Bases", "A2", "Ampliación"].includes(t.level), "topic.level");
+  if (t.level !== undefined)
+    ensure(["Bases", "A2", "Ampliación", "Examen", "Refuerzo"].includes(t.level), "topic.level");
   for (const k of ["minutes", "order"])
     if (t[k] !== undefined)
       ensure(Number.isInteger(t[k]) && t[k] >= 0 && t[k] < 10000, "topic." + k);
@@ -357,6 +368,10 @@ export function validateLesson(pack, profiles = []) {
   }
   list(pack.questions, "questions", 500);
   pack.questions.forEach((q, i) => validateQuestion(q, "questions[" + i + "]", t));
+  if (t.level === "Examen") {
+    ensure(!pack.patterns && !pack.drills, "patterns");
+    pack.questions.forEach((q, i) => validateExamQuestion(q, "questions[" + i + "]"));
+  }
   unique(
     pack.questions.map((q) => q.id),
     "questions",
@@ -414,7 +429,11 @@ export function validateLesson(pack, profiles = []) {
   return pack;
 }
 export function validatePaper(p, profiles = []) {
-  shape(p, "kind schemaVersion id slug title route minutes access description questions", "paper");
+  shape(
+    p,
+    "kind schemaVersion id slug title route minutes access description questions annulled",
+    "paper",
+  );
   ensure(p.kind === "paper" && p.schemaVersion === 1, "paper");
   key(p.id, "id");
   key(p.slug, "slug");
@@ -423,7 +442,22 @@ export function validatePaper(p, profiles = []) {
   ensure(profiles.some((r) => r.id === p.route) && ["plus", "free"].includes(p.access), "route");
   ensure(Number.isInteger(p.minutes) && p.minutes <= 240 && p.minutes > 0, "minutes");
   list(p.questions, "questions", 250);
+  if (p.route === examRoute) {
+    ensure(
+      p.questions.length === scoredCount + 1,
+      "questions",
+      "Incluye veinte preguntas y una de reserva.",
+    );
+    ensure([15, 20].includes(p.minutes), "minutes");
+    ensure(
+      p.annulled === undefined ||
+        (Number.isInteger(p.annulled) && p.annulled >= 0 && p.annulled <= scoredCount),
+      "annulled",
+    );
+  } else ensure(p.annulled === undefined, "annulled");
   p.questions.forEach((q, i) => validateQuestion(q, "questions[" + i + "]", p, true));
+  if (p.route === examRoute)
+    p.questions.forEach((q, i) => validateExamQuestion(q, "questions[" + i + "]"));
   unique(
     p.questions.map((q) => q.id),
     "questions",

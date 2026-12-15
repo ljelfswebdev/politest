@@ -1,38 +1,49 @@
-# Inventario editorial
+# Inglés para el ingreso en la Guardia Civil
 
-El inventario corresponde a la copia verificada del 14 de diciembre de 2026. MongoDB conserva los datos de publicación. Los cambios se hacen desde el panel. Las cifras pueden variar después de cada publicación.
+La edición preparada el 15 de diciembre de 2026 trabaja la prueba de lengua inglesa de la Escala de Cabos y Guardias. El catálogo editorial privado se valida por separado. Esta página documenta su contenido y su criterio de selección. La publicación efectiva se comprueba en MongoDB.
 
-| Contenido | Publicado | Distribución comercial |
+## Auditoría y prioridades
+
+La copia del 14 de diciembre presentaba un requisito de acreditación de otra oposición. Sus 20 simulacros eran componentes de dos certificaciones. Las 1.677 preguntas de elección única de las lecciones tenían tres alternativas. El cómputo era por aciertos. Faltaban unidades específicas de pasado perfecto, tercer condicional, coletillas y estilo indirecto.
+
+Se revisó el bloque final de diez ejercicios de 2022 a 2026. Se compararon los modelos A y B, con cambios de orden, de letras de respuesta y alguna variación de redacción. Para contar patrones se tomó el modelo A de cada ejercicio, con 200 preguntas ordinarias y 10 de reserva separadas. Las referencias de la tabla son números de pregunta dentro de inglés.
+
+| Convocatoria | Ejercicio | Coletilla | Relativo | Estilo indirecto | Tercer condicional |
+| --- | --- | --- | --- | --- | --- |
+| 2026 | Único | 11 | 15 | 18 | — |
+| 2025 | Único | 5 | 16 | 14 | — |
+| 2024 | 1 | 5 | 14 | 15 | 11 |
+| 2024 | 2 | 8 | 17 | 12 | — |
+| 2024 | 3 | 16 | 8 | 12 | 15 |
+| 2023 | 1 | 2 | 14 | 18 | 20 |
+| 2023 | 2 | 10 | 2 | 14 | — |
+| 2022 | 1 | 3 | 13 | 11 | 17 |
+| 2022 | 2 | 12 | 6 | 9 | 13 |
+| 2022 | 3 | 6 | 15 | 10 | 18 |
+
+Hay al menos una coletilla, un relativo y un ejercicio de estilo indirecto en cada cuadernillo analizado. El tercer condicional aparece en seis. No hay garantía de que se mantenga esta distribución. Algunas preguntas combinan tiempo verbal, concordancia y léxico. El reparto inicial de 19,5 %, 75,5 % y 5 % procede de una clasificación preliminar del equipo y no se presenta como estadística oficial.
+
+Las preguntas más directas se resuelven por una sola pista de forma. Las que combinan huecos, hipótesis pasadas, cambios de persona o un auxiliar contraído exigen comprobar varias decisiones. Los distractores observados incluyen participios irregulares sustituidos por pasados, doble marca temporal, dos modales seguidos, orden interrogativo dentro del estilo indirecto, omisión del auxiliar de pasiva y preposiciones calcadas del castellano. El vocabulario cotidiano y las colocaciones tienen prioridad frente a listas técnicas. No se asigna un nivel de dificultad psicométrico sin datos de candidatos.
+
+## Edición preparada
+
+| Recurso | Total | Gratis |
 | --- | --- | --- |
-| Gramática | 60 temas y 2.400 preguntas guiadas | 18 temas gratuitos y 42 Plus |
-| Práctica por formato | 48.000 preguntas generadas a partir de estructuras, contextos y vocabulario | 800 por tema |
-| Diagnóstico | 10 preguntas | Gratuito |
-| Guía | 8 ejemplos interactivos | Gratuita |
-| Cambridge A2 Key | 10 prácticas por componente | 3 gratuitas y 7 Plus |
-| Aptis ESOL General | 10 prácticas por componente | 3 gratuitas y 7 Plus |
-| Blog | 9 artículos | Gratuitos |
+| Unidades de examen | 20 con 40 preguntas por unidad | 6 |
+| Simulacros de Politest | 10 con 20 preguntas y una reserva | 3 |
+| Diagnóstico y ejemplos de portada | 10 y 3 preguntas | Todo |
+| Archivo de 2022 a 2026 | 20 cuadernillos y 9 plantillas | Todo |
+| Refuerzo gramatical | 60 temas, 2.400 preguntas guiadas y 48.000 ejercicios generados | 18 temas |
+| Blog | 7 artículos | Todo |
 
-El catálogo permite buscar todos los temas. Sin Plus, los temas restringidos muestran un candado y permiten probar un único ejemplo sin guardar resultados. Para abrir la lección completa o iniciar ejercicios se necesita un periodo pagado vigente o una autorización manual de Plus. El modo gratuito manual tiene prioridad sobre la suscripción. La vista previa editorial se abre desde el panel de administración.
+Los simulacros son material de práctica. El primero contiene preguntas redactadas individualmente, con varios contrastes en una misma frase. El banco de unidades y los demás modelos usan variaciones de estructuras y contextos. La verificación de enunciados únicos no implica que todas las estructuras sean distintas. Conviene revisar las variantes con un docente antes de la apertura comercial.
 
-Cada tema contiene ocho formatos de práctica, cuatro series fáciles, tres medias y tres difíciles por formato. Cada serie tiene diez preguntas. Al terminar las series inéditas de esa revisión el alumno decide cuándo repetir. El repaso rápido tiene siete preguntas y la práctica mixta tiene diez. El historial del navegador y de la cuenta determina qué preguntas ya se han visto.
+La nota del simulacro se calcula en tercios y se muestra entre 0 y 20. La reserva sustituye exclusivamente a la pregunta anulada. El diagnóstico y los ejercicios por tema se evalúan por aciertos. El test de unidad combina seis preguntas de la unidad actual con cuatro de unidades ya trabajadas y accesibles, si existen. La cola de errores y los permisos se comprueban en el servidor.
 
-La prueba completa compara las frases base en cada idioma e incluye tarjetas auxiliares y distractores. Son 94.200 pares distintos en esta edición. Las estructuras gramaticales y algunas réplicas se reutilizan. Hace falta una revisión lingüística humana de las combinaciones antes del lanzamiento comercial.
+## Fuentes y mantenimiento
 
-Los 20 simulacros parciales contienen 159 tareas. Se incluyen una práctica de lectura y escritura de 32 preguntas y otra de gramática y vocabulario de 50. Hay mensajes, relatos, asociación, cohesión textual, redacción y ensayo oral individual. Las tareas abiertas usan autoevaluación guardada. No se graba audio. Las prácticas de expresión oral individual no recrean una entrevista evaluada en pareja.
+- [BOE-A-2026-9982](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-9982), bases 6.1.1, 7.3, 7.7, 7.9 y 7.10. El mínimo de inglés es 8 y la prueba conjunta dura 140 minutos. Los 18 puntos y 15–20 minutos son objetivos de práctica de Politest.
+- [VM Oposiciones](https://vmoposiciones.com/examenes-guardia-civil-pdf/) y [Tercio14](https://tercio14.com/oposicion/examenes). Los enlaces de la edición apuntan a los documentos que conserva VM. No se ha localizado plantilla oficial para el tercer ejercicio de 2022. Los visores compatibles abren el PDF en la página 18.
+- [Stanley Publishing](https://tienda.stanleypublishing.es/es/ingles/6080-3000-tests-elementary-level-9788478731831.html). Se consultó la descripción de la editorial como referencia secundaria de práctica. No se reprodujo el libro.
 
-## Antes de publicar
-
-- Contrasta cada enunciado con todas sus opciones. Comprueba concordancia, variantes aceptables, contexto, traducción y posibles ambigüedades.
-- Revisa que los diez ítems de cada etapa trabajen los objetivos previstos. Evita que una variación de la misma frase cuente como una pregunta nueva de examen.
-- Mantén separados el diagnóstico, las prácticas, la autoevaluación y las ediciones de examen.
-- Revisa el acceso por certificado tras cada publicación. El objetivo es un 30 % fijo por catálogo. No hay rotación diaria ni periodo de prueba.
-- Verifica derechos, calidad, transcripciones accesibles, número de repeticiones y controles de audio antes de ofrecer comprensión auditiva.
-- Antes de llamar completo a un examen, verifica todas las partes, los tiempos, los estímulos, las rúbricas y las condiciones de administración del proveedor.
-- Revisa las bases de cada nueva convocatoria antes de actualizar la guía. No traslades automáticamente fechas ni condiciones a otro año o escala.
-
-## Fuentes comprobadas el 14 de diciembre de 2026
-
-- [BOE · Escala Básica 2026, base 2.1.1.i y anexo VI](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-15055)
-- [Cambridge English · Formato A2 Key](https://www.cambridgeenglish.org/exams-and-tests/qualifications/key/format/)
-- [British Council · Aptis ESOL General](https://www.britishcouncil.es/examenes/aptis/por-que-elegir/general)
-
+En cada convocatoria hay que contrastar la resolución, la plantilla definitiva, los números de pregunta y las fechas. En los ejercicios 1 y 2 de 2022 y 2023, la numeración y el orden de las jornadas son distintos. Verifica que la plantilla corresponde al modelo antes de enlazarla.

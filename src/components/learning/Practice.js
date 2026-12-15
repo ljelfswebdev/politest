@@ -68,6 +68,21 @@ export function TopicPicker({ topics, initial, plus, initialQuery = "", initialO
   }
   return (
     <>
+      <div className="panel flex flex-wrap items-center justify-between gap-4 p-5">
+        <div>
+          <h2 className="h5">Repasa varios temas</h2>
+          <PracticeCheck checked={end} onChange={setEnd}>
+            Ver las soluciones solo al terminar
+          </PracticeCheck>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {["quick", "mixed"].map((mode) => (
+            <Begin small key={mode} data={{ mode, feedback: end ? "end" : "immediate" }}>
+              {mode === "quick" ? "Repaso rápido · 7" : "Práctica mixta · 10"}
+            </Begin>
+          ))}
+        </div>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="relative w-full sm:min-w-52 sm:max-w-md sm:flex-1">
           <span className="sr-only">Buscar tema</span>
@@ -135,9 +150,11 @@ export function TopicPicker({ topics, initial, plus, initialQuery = "", initialO
                 ? "Probar una muestra"
                 : t.done
                   ? t.done + " de " + t.formats + " tipos practicados"
-                  : t.formats
-                    ? t.formats + " tipos de ejercicio"
-                    : "Elegir ejercicio"}
+                  : t.formats === 1
+                    ? formats.single
+                    : t.formats
+                      ? t.formats + " tipos de ejercicio"
+                      : "Elegir ejercicio"}
             </span>
           </Link>
         ))}
@@ -150,21 +167,6 @@ export function TopicPicker({ topics, initial, plus, initialQuery = "", initialO
             </button>
           </div>
         )}
-      </div>
-      <div className="panel flex flex-wrap items-center justify-between gap-4 p-5">
-        <div>
-          <h2 className="h5">Repasa varios temas</h2>
-          <PracticeCheck checked={end} onChange={setEnd}>
-            Ver las soluciones solo al terminar
-          </PracticeCheck>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          {["quick", "mixed"].map((mode) => (
-            <Begin small key={mode} data={{ mode, feedback: end ? "end" : "immediate" }}>
-              {mode === "quick" ? "Repaso rápido · 7" : "Práctica mixta · 10"}
-            </Begin>
-          ))}
-        </div>
       </div>
     </>
   );

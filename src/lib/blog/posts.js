@@ -68,7 +68,7 @@ export async function savePost(user, input, now = Date.now()) {
     !Object.hasOwn(certificates, exam) ||
     !Object.hasOwn(artwork, art)
   )
-    throw new RequestError("Revisa el tema, el certificado y la ilustración.", 422);
+    throw new RequestError("Revisa el tema, el examen y la ilustración.", 422);
   const release = action !== "draft";
   let releaseAt = null;
   if (action === "publish") releaseAt = now;

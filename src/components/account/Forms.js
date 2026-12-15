@@ -251,15 +251,19 @@ export function Profile({ profile, profiles, mailReady }) {
             Nombre
             <input name="name" required defaultValue={profile.name} />
           </label>
-          <SelectField
-            name="route"
-            label="Certificado"
-            choices={{
-              unknown: "Aún no lo sé",
-              ...Object.fromEntries(profiles.map((r) => [r.id, r.title])),
-            }}
-            defaultValue={profile.route}
-          />
+          {profiles.length === 1 ? (
+            <input type="hidden" name="route" value={profiles[0].id} />
+          ) : (
+            <SelectField
+              name="route"
+              label="Examen"
+              choices={{
+                unknown: "Aún no lo sé",
+                ...Object.fromEntries(profiles.map((r) => [r.id, r.title])),
+              }}
+              defaultValue={profile.route}
+            />
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="field">
               Fecha del examen de inglés

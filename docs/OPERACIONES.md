@@ -4,7 +4,7 @@
 
 | URL | Uso |
 | --- | --- |
-| `/`, `/requisitos`, `/certificados/[slug]`, `/precios` | Portada, acreditación, perfiles de examen y planes |
+| `/`, `/requisitos`, `/examenes-guardia-civil-pdf`, `/precios` | Portada, reglas, archivo de modelos y planes |
 | `/blog`, `/blog/[slug]`, `/como-practicar` | Artículos publicados y guía de ejercicios |
 | `/diagnostico`, `/gramatica`, `/gramatica/[slug]` | Diagnóstico y lecciones |
 | `/practicar`, `/practicar/[id]`, `/simulacros`, `/simulacros/[slug]` | Inicio y recuperación de práctica |

@@ -2,7 +2,7 @@ process.env.POLITEST_DISABLE_EXTERNAL = "1";
 import { MockedResponse } from "next/dist/server/lib/mock-request.js";
 import { IncomingMessage } from "node:http";
 import { Socket } from "node:net";
-import { testData } from "../tests/fixtures.js";
+import { snapshotData } from "../tests/fixtures.js";
 import { testStore } from "../tests/adapter.js";
 import next from "next";
 import fs from "node:fs";
@@ -20,8 +20,16 @@ process.env.STRIPE_PRODUCT_ID = "product_fixture";
 process.env.SMTP_URL = "";
 process.env.FORM_NOTIFICATION_EMAIL = "forms@example.test";
 process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
-globalThis.__politestTestAdapter = testStore({ posts: true });
-const snapshot = testData();
+const snapshot = snapshotData();
+globalThis.__politestTestAdapter = testStore({ posts: true, snapshot });
+const exam = snapshot.fields.exam;
+const paper = Object.values(snapshot.items)
+  .map((i) => i.live)
+  .find((p) => p?.kind === "paper" && p.access === "free");
+const restricted = Object.values(snapshot.items)
+  .map((i) => i.live)
+  .find((p) => p?.kind === "paper" && p.access === "plus");
+const article = exam ? "plan-ingles-guardia-civil" : "plan-ingles-a2-cuatro-semanas";
 const app = next({ dev: false, dir: process.cwd(), hostname: "localhost", port: 3000 });
 await app.prepare();
 const handle = app.getRequestHandler();
@@ -83,11 +91,11 @@ async function visit(url, data, method = data ? "POST" : "GET") {
     );
     assert.doesNotMatch(body, /<(?:select|option|optgroup|datalist)\b/i, url);
     const expectedControls = {
-      "/gramatica": ["ruta", "nivel", "acceso", "estado"],
-      "/simulacros": ["ruta", "tiempo", "acceso", "estado"],
-      "/mi-cuenta/ejercicios": ["ruta", "estado"],
-      "/mi-cuenta/simulacros": ["ruta", "estado"],
-      "/mi-cuenta/perfil": ["route", "preference", "zone"],
+      "/gramatica": exam ? ["nivel", "acceso", "estado"] : ["ruta", "nivel", "acceso", "estado"],
+      "/simulacros": exam ? ["acceso", "estado"] : ["ruta", "tiempo", "acceso", "estado"],
+      "/mi-cuenta/ejercicios": exam ? ["estado"] : ["ruta", "estado"],
+      "/mi-cuenta/simulacros": exam ? ["estado"] : ["ruta", "estado"],
+      "/mi-cuenta/perfil": exam ? ["preference", "zone"] : ["route", "preference", "zone"],
       "/blog": ["tema", "examen", "orden"],
       "/admin": [null],
       "/admin/login": [null],
@@ -184,12 +192,16 @@ try {
     }
   }
   await checkPlusTopic(false);
-  const combinedFilters = "/gramatica?acceso=free&ruta=cambridge-a2-key&nivel=Bases&estado=pending";
+  const combinedFilters = exam
+    ? "/gramatica?acceso=free&nivel=Refuerzo&estado=pending"
+    : "/gramatica?acceso=free&ruta=cambridge-a2-key&nivel=Bases&estado=pending";
   for (const path of [
     "/blog",
-    "/blog?tema=examen&examen=aptis&q=numeros&orden=antiguos",
+    exam
+      ? "/blog?tema=examen&examen=guardia-civil&q=nota&orden=antiguos"
+      : "/blog?tema=examen&examen=guardia-civil&q=numeros&orden=antiguos",
     "/blog?pagina=2",
-    "/blog/plan-ingles-a2-cuatro-semanas",
+    "/blog/" + article,
     "/gramatica",
     combinedFilters,
     "/gramatica/present-perfect",
@@ -203,12 +215,18 @@ try {
     ),
     "/diagnostico",
     "/simulacros",
-    "/simulacros?tiempo=short&ruta=aptis-esol-general&acceso=plus",
-    "/simulacros/cambridge-lectura-01",
+    "/simulacros?acceso=plus",
+    "/simulacros/" + paper.slug,
     "/precios",
     "/requisitos",
-    "/certificados/cambridge-a2-key",
-    "/certificados/aptis-esol-general",
+    ...(exam
+      ? [
+          "/examenes-guardia-civil-pdf",
+          "/gramatica/question-tags",
+          "/practicar/question-tags",
+          "/gramatica?nivel=&acceso=&estado=",
+        ]
+      : ["/certificados/cambridge-a2-key", "/certificados/aptis-esol-general"]),
     "/login",
     "/registro",
     "/recuperar",
@@ -223,8 +241,19 @@ try {
     const response = await visit(path);
     assert.equal(response.status, 200);
     if (path.startsWith("/blog?tema")) {
-      assert.match(response.body, /listening-aptis-numeros-horas/);
+      assert.match(
+        response.body,
+        exam ? /calcular-nota-ingles-guardia-civil/ : /listening-aptis-numeros-horas/,
+      );
       assert.doesNotMatch(response.body, /plan-ingles-a2-cuatro-semanas/);
+    }
+    if (exam) {
+      assert.doesNotMatch(response.body, /Cambridge|Aptis|Policía Nacional|Inglés A2/i, path);
+      if (path === "/examenes-guardia-civil-pdf") {
+        for (const row of exam.sessions)
+          for (const pdf of [row.paperA, row.paperB, row.keyPdf].filter(Boolean))
+            assert.ok(response.body.includes('href="' + pdf + '"'));
+      }
     }
     if (path === combinedFilters) {
       assert.match(response.body.replaceAll("<!-- -->", ""), />\d+ temas?<\/p>/);
@@ -264,7 +293,7 @@ try {
   assert.deepEqual(await api("forms", inquiry), { ok: true });
   assert.deepEqual(await api("forms", inquiry), { ok: true });
   assert.equal((await globalThis.__politestTestAdapter.list("submissions")).length, 1);
-  const attempt = await api("attempts", { mode: "diagnostic", route: "cambridge-a2-key" });
+  const attempt = await api("attempts", { mode: "diagnostic", route: paper.routes[0] });
   const path = "attempts/" + attempt.id;
   const play = await visit("/intentos/" + attempt.id);
   assert.match(play.body, /site-header fixed inset-x-0 top-0/);
@@ -322,7 +351,7 @@ try {
     "/progreso",
     "/ejercicios",
     "/simulacros",
-    "/simulacros?tiempo=short&ruta=aptis-esol-general&acceso=plus",
+    "/simulacros?acceso=plus",
     "/errores",
     "/guardados",
     "/suscripcion",
@@ -425,14 +454,35 @@ try {
     "/mi-cuenta",
     "/mi-cuenta/suscripcion",
     "/gramatica/possessive-forms",
-    "/simulacros/aptis-speaking-01",
+    "/simulacros/" + restricted.slug,
   ])
     assert.equal((await visit(path)).status, 200);
   await checkPlusTopic(true);
-  const mock = await api("attempts", { mode: "paper", slug: "cambridge-lectura-01", timed: true });
-  assert.equal(mock.questions.length, 32);
+  const mock = await api("attempts", { mode: "paper", slug: paper.slug, timed: true, minutes: 15 });
+  assert.equal(mock.questions.length, paper.count);
+  if (exam) {
+    assert.equal(mock.questions.length, 21);
+    assert.ok(
+      mock.questions.every(
+        (q) =>
+          q.options.length === 4 &&
+          !q.group &&
+          !q.answer &&
+          !q.feedback &&
+          q.options.every((o) => !o.reason),
+      ),
+    );
+    assert.ok(Math.abs(mock.deadline - mock.serverTime - 900000) < 2000);
+  }
   await checkHeader();
   assert.equal((await visit("/intentos/" + mock.id)).status, 200);
+  if (exam) {
+    await api("attempts/" + mock.id + "/submit", { v: mock.v });
+    const results = await visit("/resultados/" + mock.id);
+    assert.ok(results.body.includes(exam.player.below));
+    assert.ok(results.body.includes(exam.player.noReserve));
+    assert.match(results.body, /0\/20/);
+  }
   state = "Cancelación programada";
   u = await db.save("users", { ...u, billing: { ...u.billing, ending: true } }, u.v);
   assert.ok((await visit("/mi-cuenta/suscripcion")).body.includes("Acceso hasta el"));
@@ -467,10 +517,11 @@ try {
     "/admin",
     "/admin/blog",
     "/admin/blog/new",
-    "/admin/blog/plan-ingles-a2-cuatro-semanas",
+    "/admin/blog/" + article,
     "/admin/temario",
     "/admin/temario/g25",
-    "/admin/simulacros/cambridge-lectura-01",
+    "/admin/simulacros/" + paper.id,
+    ...(exam ? ["/admin/paginas/examenes-guardia-civil-pdf", "/admin/temario/gc05"] : []),
     "/admin/importar",
     "/admin/certificados",
     "/admin/simulacros",
@@ -541,7 +592,7 @@ try {
   );
   assert.match((await visit("/precios")).body, /Ver mi acceso/);
   assert.match((await visit("/practicar")).body, /Solo temas Plus/);
-  const extra = { mode: "paper", slug: "aptis-speaking-01" };
+  const extra = { mode: "paper", slug: restricted.slug };
   const began = await api("attempts", extra);
   assert.ok(began.questions.length);
   switchSession(staffJar);
@@ -588,7 +639,11 @@ try {
   assert.equal(created.version, 1);
   assert.doesNotMatch((await visit("/blog")).body, /qa-temp/);
   const sitemap = await visit("/sitemap.xml");
-  assert.match(sitemap.body, /blog\/plan-ingles-a2-cuatro-semanas/);
+  assert.ok(sitemap.body.includes("blog/" + article));
+  if (exam) {
+    assert.match(sitemap.body, /examenes-guardia-civil-pdf/);
+    assert.doesNotMatch(sitemap.body, /aptis|cambridge|certificados/i);
+  }
   assert.doesNotMatch(sitemap.body, /qa-temp/);
   async function assertPrivatePost() {
     const hidden = await visit("/blog/qa-temp");
@@ -620,7 +675,7 @@ try {
   assert.equal((await db.get("catalogues", "main")).lastImport, saved.id);
   await api("admin/workflow", { action: "undo", id: saved.id, version: 1 });
   const backup = await api("admin/backup");
-  assert.equal(backup.revisions.length, 82);
+  assert.equal(backup.revisions.length, snapshot.revisions.length);
   assert.deepEqual(backup.fields, snapshot.fields);
   assert.equal(backup.users, undefined);
   const { version } = await api("admin/site", {
@@ -638,7 +693,29 @@ try {
   const guestPage = await visit("/?qa-temp=guest");
   assert.match(guestPage.body, /Sample guest banner/);
   assert.doesNotMatch(guestPage.body, /Sample member banner/);
-  if (visual) await (await import("./visual.mjs")).writeReview(pages);
+  if (visual) {
+    const { writeReview } = await import("./visual.mjs");
+    if (process.env.POLITEST_PUBLIC_REVIEW) {
+      // Keep account details, submissions, private corrections and CMS screens out of shared reviews.
+      const publicViews = {};
+      for (const path of [
+        "/",
+        "/examenes-guardia-civil-pdf",
+        "/simulacros",
+        "/simulacros/" + paper.slug,
+        "/gramatica/question-tags",
+        "/practicar/question-tags",
+        "/diagnostico",
+        "/requisitos",
+        "/blog",
+        "/precios",
+      ]) {
+        const html = pages["Público · " + path];
+        if (html) publicViews[path] = html;
+      }
+      await writeReview(publicViews, process.env.POLITEST_PUBLIC_REVIEW);
+    } else await writeReview(pages);
+  }
 
   assert.equal((await visit("/api/" + path)).status, 404);
   console.log("Compiled student routes OK");

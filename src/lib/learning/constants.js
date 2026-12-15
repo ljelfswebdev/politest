@@ -8,7 +8,10 @@ export const stageList = Object.keys(stages);
 export const preferences = { es: "Español", en: "English", both: "En paralelo" };
 export const price = "2,99 €";
 export function routeName(id, profiles = []) {
-  return profiles.find((r) => r.id === id)?.title || "Inglés A2";
+  return (
+    profiles.find((r) => r.id === id)?.title ||
+    (profiles.length === 1 ? profiles[0].title : "Inglés")
+  );
 }
 export const fmt = (date, zone = "Europe/Madrid") =>
   new Intl.DateTimeFormat("es-ES", {
@@ -18,9 +21,11 @@ export const fmt = (date, zone = "Europe/Madrid") =>
     year: "numeric",
   }).format(new Date(date));
 export const score = (s) =>
-  s?.total
-    ? `${s.correct}/${s.total} · ${Math.round((s.correct / s.total) * 100)} %`
-    : "Sin puntuación";
+  s?.net != null
+    ? s.net.toLocaleString("es-ES", { maximumFractionDigits: 2 }) + "/" + s.total
+    : s?.total
+      ? `${s.correct}/${s.total} · ${Math.round((s.correct / s.total) * 100)} %`
+      : "Sin puntuación";
 export const personalMenu = {
   "": "Resumen",
   progreso: "Mi progreso",

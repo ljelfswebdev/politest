@@ -153,7 +153,7 @@ async function Overview({ tr, base, items, doc, user }) {
               return (
                 <div key={i} className="grid gap-2">
                   <p>
-                    {i ? tr("Simulacros parciales") : tr("Temas")} · {free} {tr("de")} {list.length}{" "}
+                    {i ? tr("Simulacros") : tr("Temas")} · {free} {tr("de")} {list.length}{" "}
                     {tr("gratis")} ({pct} %)
                   </p>
                   <progress aria-label={tr("Acceso gratis")} value={pct} max={100} />
@@ -165,7 +165,7 @@ async function Overview({ tr, base, items, doc, user }) {
             })}
           </div>
         ))}
-        <p>{tr("Faltan las grabaciones y los exámenes completos de ambos certificados.")}</p>
+        <p>{tr("Comprueba las bases y las plantillas en cada convocatoria.")}</p>
       </div>
     </>
   );

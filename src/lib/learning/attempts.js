@@ -1,3 +1,4 @@
+import { examRoute, examScore, scoredQuestions } from "./exam.js";
 import { practiceSet, sessionLength } from "./practice-bank.js";
 import { randomUUID, randomInt } from "node:crypto";
 import { store, conflict, update } from "../db.js";
@@ -47,7 +48,7 @@ function freeze(q) {
   const options = shuffle(q.options).map((o) => {
     const id = randomUUID();
     if (o.id === q.answer) answer = id;
-    return { id, text: o.text };
+    return { ...o, id };
   });
   return { ...q, options, answer };
 }
@@ -66,7 +67,9 @@ export async function start(input, owner, user) {
     readPublished(),
     history(owner),
   ]);
-  let route = user?.route || "unknown",
+  let route = profiles.length === 1 ? profiles[0].id : user?.route || "unknown",
+    exam,
+    cumulative,
     topic,
     stage,
     part = 0,
@@ -82,7 +85,10 @@ export async function start(input, owner, user) {
   let examDate = user?.examDate || "";
   const allowed = lessons.filter((l) => permitted(l, user));
   if (mode === "diagnostic") {
-    route = profiles.find((r) => r.id === input.route)?.id || "unknown";
+    route =
+      profiles.length === 1
+        ? profiles[0].id
+        : profiles.find((r) => r.id === input.route)?.id || "unknown";
     examDate =
       /^\d{4}-\d{2}-\d{2}$/.test(input.date) && !isNaN(Date.parse(input.date)) ? input.date : "";
     if (user) await update("users", owner, (u) => ({ ...u, route, examDate }));
@@ -107,6 +113,16 @@ export async function start(input, owner, user) {
     access = p.access;
     minutes = paper.minutes;
     questions = paper.questions;
+    if (route === examRoute) {
+      exam = { annulled: paper.annulled || 0 };
+      // Resolve only public lesson references. Never give out restricted content.
+      questions = questions.map((q) => {
+        const [slug, block] = q.anchor?.split("#") || [];
+        const topic = allowed.find((l) => l.slug === slug);
+        return topic ? { ...q, slug, block, topicId: topic.id } : q;
+      });
+      if (input.minutes === 15 || input.minutes === 20) minutes = input.minutes;
+    }
     if (input.timed === true) deadline = Date.now() + minutes * 60000;
   } else if (mode === "lesson") {
     const t = lessons.find((l) => l.id === input.topic);
@@ -156,11 +172,48 @@ export async function start(input, owner, user) {
         ...q,
         topicId: topic,
         slug: t.slug,
-        hint: pack.topic.objectives[q.objective].es,
+        hint: t.level === "Examen" ? pack.topic.summary : pack.topic.objectives[q.objective].es,
         block: linkedBlock({ ...q, topicId: topic }),
         offset,
       };
     });
+    if (stage === "selfTest" && t.level === "Examen") {
+      // Use the learner's actual study order, including mistakes due for review.
+      const completed = new Set(
+        previous
+          .filter((a) => a.submitted && ["lesson", "focus"].includes(a.mode))
+          .map((a) => a.topic),
+      );
+      const due = new Set(
+        reviewQueue(previous)
+          .filter((r) => r.due <= Date.now())
+          .map((r) => r.topic),
+      );
+      const topics = shuffle(
+        allowed.filter((l) => l.level === "Examen" && l.id !== topic && completed.has(l.id)),
+      )
+        .sort((a, b) => Number(due.has(b.id)) - Number(due.has(a.id)))
+        .slice(0, 4);
+      if (topics.length) {
+        const seen = new Set(previous.flatMap((a) => a.issued || []));
+        const extra = await Promise.all(
+          topics.map(async (l) => {
+            const pack = await revision(l.hash);
+            return shuffle(pack.questions.filter((q) => q.stage !== "selfTest"))
+              .sort((a, b) => Number(seen.has(a.id)) - Number(seen.has(b.id)))
+              .map((q) => ({ ...q, slug: l.slug, topicId: l.id, block: linkedBlock(q) }));
+          }),
+        );
+        const prior = Array.from(
+          { length: 4 },
+          (_, i) => extra[i % topics.length][Math.floor(i / topics.length)],
+        );
+        if (topics.some((l) => l.access === "plus")) access = "plus";
+        questions = shuffle([...shuffle(questions).slice(0, 6), ...prior]);
+        cumulative = true;
+        title = t.title.en + " · " + settings.exam.player.cumulative;
+      }
+    }
   } else if (mode === "focus" && input.topic) {
     const t = lessons.find((l) => l.id === input.topic);
     if (
@@ -192,9 +245,10 @@ export async function start(input, owner, user) {
       topicId: topic,
       slug: t.slug,
       block: linkedBlock({ ...q, topicId: topic }),
-      hint: pack.patterns
-        ? pack.topic.summary || pack.topic.blocks.find((b) => b.kind === "form").rows[0].es
-        : pack.topic.objectives[q.objective].es,
+      hint:
+        pack.patterns || t.level === "Examen"
+          ? pack.topic.summary || pack.topic.blocks.find((b) => b.kind === "form").rows[0].es
+          : pack.topic.objectives[q.objective].es,
     }));
     source = "focus-" + input.format;
     title = t.title.en + " · " + formats[input.format] + " · " + stages[stage];
@@ -203,28 +257,37 @@ export async function start(input, owner, user) {
     const queue = reviewQueue(previous);
     const pool = input.topic
       ? allowed.filter((t) => t.id === input.topic)
-      : allowed.filter((t) => route === "unknown" || t.routes.includes(route));
+      : allowed.filter(
+          (t) =>
+            (route === "unknown" || t.routes.includes(route)) &&
+            (route !== examRoute || mode === "focus" || t.level === "Examen"),
+        );
     if (!pool.length && input.topic && lessons.some((t) => t.id === input.topic))
       fail("Necesitas Plus para este tema.", 403);
     if (!pool.length) fail();
     const dueTopics = new Set(queue.filter((q) => q.due <= Date.now()).map((q) => q.topic));
+    const studied = new Set(previous.filter((a) => a.submitted).map((a) => a.topic));
+    const priority = (t) =>
+      mode === "quick" || (mode === "mixed" && route === examRoute)
+        ? 2 * Number(dueTopics.has(t.id)) + Number(studied.has(t.id))
+        : 0;
     const subset = shuffle(pool)
-      .sort((a, b) =>
-        mode === "quick" ? Number(dueTopics.has(b.id)) - Number(dueTopics.has(a.id)) : 0,
-      )
+      .sort((a, b) => priority(b) - priority(a))
       .slice(0, 10);
     const packs = await Promise.all(subset.map((t) => revision(t.hash)));
     const seen = new Set(previous.flatMap((p) => p.issued || p.results?.map((r) => r.id) || []));
     const due = new Set(queue.filter((r) => r.due <= Date.now()).map((r) => r.key));
     const rank = (q) =>
-      (mode === "quick" && due.has(q.topicId + "/" + q.objective) ? 0 : 2) + Number(seen.has(q.id));
+      ((mode === "quick" || (mode === "mixed" && route === examRoute)) &&
+      due.has(q.topicId + "/" + q.objective)
+        ? 0
+        : 2) + Number(seen.has(q.id));
     let candidates = packs.flatMap((p) =>
       p.questions
         .filter((q) => q.stage !== "selfTest" && (!stage || q.stage === stage))
         .map((q) => ({
           ...q,
           topicId: p.topic.id,
-
           slug: p.topic.slug,
           block: linkedBlock({ ...q, topicId: p.topic.id }),
         })),
@@ -252,7 +315,16 @@ export async function start(input, owner, user) {
         return true;
       });
     if (ranked.length < 7) fail("Este ejercicio no tiene suficientes preguntas.");
-    if (mode === "mixed") {
+    if (mode === "mixed" && route === examRoute) {
+      // Cycle through subjects, with previously studied topics and outstanding errors first.
+      const groups = [...Map.groupBy(ranked, (q) => q.topicId).values()];
+      questions = [];
+      while (questions.length < Math.min(10, ranked.length)) {
+        for (const group of groups)
+          if (group.length && questions.length < 10) questions.push(group.shift());
+      }
+      cumulative = true;
+    } else if (mode === "mixed") {
       // Spread formats over the session, keeping unseen exercises first within each bucket.
       const buckets = new Map();
       for (const q of ranked) {
@@ -287,6 +359,8 @@ export async function start(input, owner, user) {
   const a = {
     _id: randomUUID(),
     owner,
+    exam,
+    cumulative,
     format: mode === "focus" ? input.format : undefined,
     slug: mode === "paper" ? input.slug : undefined,
     route,
@@ -349,8 +423,10 @@ export async function submit(id, owner, user, expected) {
     if (expected !== undefined && expected !== a.v && (!a.deadline || a.deadline > now)) conflict();
     a.submitted = Math.min(now, a.deadline || now);
     a.localDay = dayKey(a.submitted, user?.zone);
-    a.score = marks(a.questions, a.answers);
-    a.results = a.questions.map((q) => ({
+    const scored = a.exam ? scoredQuestions(a.questions, a.exam.annulled) : a.questions;
+    a.score = marks(scored, a.answers);
+    if (a.exam) Object.assign(a.score, examScore(a.score.correct, a.score.incorrect));
+    a.results = scored.map((q) => ({
       key: (q.topicId || a.source) + "/" + (q.objective || q.group),
       id: q.id,
       topic: q.topicId,

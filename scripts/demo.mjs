@@ -3,6 +3,7 @@ process.env.POLITEST_DISABLE_EXTERNAL = "1";
 import next from "next";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
+import { snapshotData } from "../tests/fixtures.js";
 import { testStore } from "../tests/adapter.js";
 // A second dev server can exhaust native watcher slots on macOS.
 if (process.platform === "darwin") process.env.WATCHPACK_POLLING ??= "2000";
@@ -27,7 +28,7 @@ Object.assign(process.env, {
   SITE_ACCESS_REQUIRED: "0",
   SITE_ACCESS_SHA256: "",
 });
-globalThis.__politestTestAdapter = testStore({ posts: true });
+globalThis.__politestTestAdapter = testStore({ posts: true, snapshot: snapshotData() });
 const app = next({
   dev: true,
   dir: process.cwd(),

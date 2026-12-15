@@ -13,15 +13,16 @@ const pages = [
   ["gramatica", "Grammar", "Gramática", "/gramatica", ["listings"], "grammar"],
   ["practicar", "Practice", "Práctica", "/practicar", ["listings"], "practice"],
   ["simulacros", "Mock exams", "Simulacros", "/simulacros", ["listings"], "mocks"],
+  [
+    "examenes-guardia-civil-pdf",
+    "Past papers and scoring",
+    "Exámenes y puntuación",
+    "/examenes-guardia-civil-pdf",
+    ["exam"],
+  ],
   ["blog", "Blog", "Blog", "/blog", ["listings"], "blog"],
   ["precios", "Plans and pricing", "Planes y precios", "/precios", ["pricing"]],
-  [
-    "requisitos",
-    "Requirements and certificates",
-    "Requisitos y certificados",
-    "/requisitos",
-    ["requirements"],
-  ],
+  ["requisitos", "Exam rules", "Normas del examen", "/requisitos", ["requirements"]],
   ["diagnostico", "Diagnostic", "Diagnóstico", "/diagnostico", ["diagnosticPage", "diagnostic"]],
   [
     "como-practicar",
@@ -91,6 +92,10 @@ export default async function Pages({ base, lang, id, section, query }) {
   }
   const page = pages.find((p) => p[0] === id);
   if (!page) notFound();
+  if (page[4].includes("exam") && !site.fields.exam)
+    return (
+      <p>{en ? "Import the exam catalogue first." : "Importa primero el catálogo del examen."}</p>
+    );
   const initial = Object.fromEntries(
     page[4].map((k) => [k, k === "diagnostic" ? site.diagnostic : site.fields[k]]),
   );

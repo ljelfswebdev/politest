@@ -18,6 +18,7 @@ export default async function Page({ params, searchParams }) {
     await Promise.all([publicCatalogue(), params, searchParams, studyHistory(), session()]);
   const p = papers.find((p) => p.slug === slug);
   if (!p) notFound();
+  const exam = settings.exam?.player;
   const current = history.filter((a) => a.source === p.id);
   const pending = current.find((a) => !a.submitted),
     rows = current.filter((a) => a.submitted);
@@ -37,16 +38,26 @@ export default async function Page({ params, searchParams }) {
       ) : (
         <div className="grid items-start gap-6 md:grid-cols-[1.3fr_1fr]">
           <div className="panel grid gap-5">
-            <Tag>Práctica parcial · {p.count} tareas</Tag>
+            <Tag>{exam ? exam.format : p.count + " preguntas"}</Tag>
             <h2 className="h4">Estructura</h2>
-            {[...new Set(pack.questions.map((q) => q.group))].map((g) => (
-              <p className="flex justify-between gap-3 border-b border-line pb-3" key={g}>
-                {g}
-                <strong>{pack.questions.filter((q) => q.group === g).length}</strong>
-              </p>
-            ))}
+            {exam ? (
+              <>
+                <p>{exam.formula}</p>
+                <p>{exam.threshold}</p>
+                <p>{exam.reserveNotice}</p>
+              </>
+            ) : (
+              [...new Set(pack.questions.map((q) => q.group))].map((g) => (
+                <p className="flex justify-between gap-3 border-b border-line pb-3" key={g}>
+                  {g}
+                  <strong>{pack.questions.filter((q) => q.group === g).length}</strong>
+                </p>
+              ))
+            )}
             <p className="text-muted">
-              {settings.guide.rules[0]} {settings.guide.notice}
+              {exam
+                ? settings.requirements.notice
+                : settings.guide.rules[0] + " " + settings.guide.notice}
             </p>
           </div>
           <div className="panel grid gap-5">
@@ -58,10 +69,14 @@ export default async function Page({ params, searchParams }) {
                 Último · {score(rows[0].score)}
                 <br />
                 Mejor ·{" "}
-                {score([...rows].sort((a, b) => b.score.correct - a.score.correct)[0].score)}
+                {score(
+                  [...rows].sort(
+                    (a, b) => (b.score.net ?? b.score.correct) - (a.score.net ?? a.score.correct),
+                  )[0].score,
+                )}
               </p>
             )}
-            <PaperStart slug={slug} minutes={p.minutes} />
+            <PaperStart slug={slug} minutes={p.minutes} exam={exam} />
           </div>
         </div>
       )}

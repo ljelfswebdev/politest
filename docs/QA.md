@@ -1,5 +1,9 @@
 # Comprobaciones de Politest
 
+## Edición Guardia Civil del 15 de diciembre de 2026
+
+Se probó la edición con la variable `POLITEST_TEST_SNAPSHOT` y un almacén aislado. La prueba comprueba exportación y restauración, enlaces del archivo, filtros vacíos y activos, reserva, respuestas en blanco, penalización en tercios, umbrales, identidad de las opciones al barajarlas y acceso a la corrección. Los casos heredados se conservan para los intentos anteriores. Los resultados de navegación manual del día 14 pertenecen a la edición anterior.
+
 ## Pruebas realizadas el 14 de diciembre de 2026
 
 | Área | Resultado |
