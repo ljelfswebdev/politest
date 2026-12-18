@@ -10,6 +10,17 @@ import Submissions from "./Submissions";
 const pages = [
   ["portada", "Homepage", "Portada", "/", ["guest", "member", "homepage", "faq"]],
   ["contacto", "Contact", "Contacto", "/contacto", ["contact"]],
+  ["estudio", "Study planner and practice", "Plan de estudio y práctica", "/practicar", ["studio"]],
+  ["vocabulario", "Vocabulary sets", "Series de vocabulario", "/vocabulario", ["vocabulary"]],
+  [
+    "plantillas",
+    "Verified answer keys",
+    "Plantillas verificadas",
+    "/examenes-guardia-civil-pdf",
+    ["answerKeys"],
+  ],
+  ["refuerzo", "Free follow-up lessons", "Refuerzo gratuito", "/diagnostico", ["reinforcement"]],
+  ["tests", "Diagnostic variants", "Variantes de diagnóstico", "/diagnostico", ["diagnostics"]],
   ["gramatica", "Grammar", "Gramática", "/gramatica", ["listings"], "grammar"],
   ["practicar", "Practice", "Práctica", "/practicar", ["listings"], "practice"],
   ["simulacros", "Mock exams", "Simulacros", "/simulacros", ["listings"], "mocks"],
@@ -92,7 +103,7 @@ export default async function Pages({ base, lang, id, section, query }) {
   }
   const page = pages.find((p) => p[0] === id);
   if (!page) notFound();
-  if (page[4].includes("exam") && !site.fields.exam)
+  if (page[4].some((k) => k !== "diagnostic" && !site.fields[k]))
     return (
       <p>{en ? "Import the exam catalogue first." : "Importa primero el catálogo del examen."}</p>
     );

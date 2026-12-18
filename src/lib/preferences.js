@@ -19,16 +19,37 @@ export function savePreference(name, value) {
     if (preferenceChoice() === "allow") localStorage.setItem("politest:" + name, value);
   } catch {}
 }
-export function choosePreferences(allow) {
+export const campaignKey = "politest_campaign";
+export function campaignAllowed() {
+  return (
+    preferenceChoice() === "allow" && document.cookie.split("; ").includes(campaignKey + "=allow")
+  );
+}
+export function choosePreferences(allow, measure = false) {
   try {
+    const record = allow && measure;
+    if (typeof window !== "undefined") {
+      document.cookie =
+        campaignKey +
+        "=" +
+        (record ? "allow" : "") +
+        "; Path=/; Max-Age=" +
+        (record ? 15552000 : 0) +
+        "; SameSite=Lax" +
+        (location.protocol === "https:" ? "; Secure" : "");
+      if (!record) localStorage.removeItem("politest:campaign");
+    }
     document.cookie =
       consentKey +
       "=" +
       (allow ? "allow" : "essential") +
       "; Path=/; Max-Age=15552000; SameSite=Lax" +
       (location.protocol === "https:" ? "; Secure" : "");
-    if (allow) savePreference("theme", document.documentElement.dataset.theme || "light");
-    else {
+    if (allow) {
+      savePreference("theme", document.documentElement.dataset.theme || "light");
+      window.dispatchEvent(new Event("politest:consent"));
+    } else {
+      localStorage.removeItem("politest:campaign");
       localStorage.removeItem("politest:lang");
       localStorage.removeItem("politest:theme");
     }

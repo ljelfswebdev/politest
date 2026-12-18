@@ -1,3 +1,5 @@
+import { collection } from "../marketing/control.js";
+import { validateStudio, validateDraft, auditQuestions } from "./quality.js";
 import { validateSiteExam } from "./exam.js";
 import { structure } from "./structure.js";
 import { createHash } from "node:crypto";
@@ -34,8 +36,12 @@ export async function exportContent(user) {
       return { _id, key, pack };
     }),
   );
+  const campaigns = site.fields.studio
+    ? await db.list(collection("drafts"), {}, "updated", 0, { history: 0 })
+    : [];
   return {
     format: "politest-1",
+    ...(campaigns.length ? { campaigns } : {}),
     fields: site.fields,
     diagnostic: site.diagnostic,
     items,
@@ -93,13 +99,39 @@ export function validateBackup(data) {
       status: item.status,
     };
   }
+  validateStudio(data);
+  if (data.campaigns !== undefined) {
+    if (
+      !Array.isArray(data.campaigns) ||
+      !data.fields.studio ||
+      new Set(data.campaigns.map((d) => d.id)).size !== data.campaigns.length
+    )
+      fail();
+    for (const d of data.campaigns) {
+      validateDraft(d);
+      if (
+        d.id !== d._id ||
+        !["draft", "approved", "posted", "transferred"].includes(d.state) ||
+        Object.hasOwn(d, "history")
+      )
+        fail();
+      if (d.source && (!URL.canParse(d.source) || !d.source.startsWith("https://"))) fail();
+    }
+  }
+  if (data.fields.studio)
+    auditQuestions(
+      Object.values(items)
+        .filter((i) => i.live)
+        .map((i) => hashes.get(i.live.hash)),
+      data,
+    );
   return items;
 }
 // Only for an explicit, trusted export on a new database. Never overwrite an
 // existing installation or populate content as a side effect of a page view.
 export async function restoreContent(data) {
   const db = store();
-  for (const c of ["catalogues", "site", "revisions", "posts", "media"])
+  for (const c of ["catalogues", "site", "revisions", "posts", "media", collection("drafts")])
     if ((await db.list(c, {}, "_id", 1)).length)
       throw new RequestError("La base de destino ya contiene datos.", 409);
   const items = validateBackup(data);
@@ -110,6 +142,13 @@ export async function restoreContent(data) {
         c,
         data[c].map((r) => ({ created, ...r, v: 1 })),
       );
+  }
+  if (data.campaigns?.length) {
+    // Re-review every draft on a new installation before it can trigger a message.
+    await db.insertMissing(
+      collection("drafts"),
+      data.campaigns.map((d) => ({ ...d, state: "draft", v: 1 })),
+    );
   }
   await db.save("site", {
     _id: "main",

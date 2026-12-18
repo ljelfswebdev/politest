@@ -1,3 +1,4 @@
+import { auditQuestions } from "./quality.js";
 import { formats } from "../learning/exercises.js";
 import { getCover } from "./media.js";
 import { siteFields } from "./site.js";
@@ -50,7 +51,7 @@ export async function catalogue() {
 // Published and draft pointers are read fresh. The snapshots they point to
 // are immutable and addressed by the SHA-256 digest of their contents.
 const snapshots = new WeakMap();
-const maxSnapshots = 80;
+const maxSnapshots = 160;
 export async function revision(hash) {
   const db = store();
   if (!snapshots.has(db)) snapshots.set(db, new Map());
@@ -103,6 +104,15 @@ export async function readPublished() {
   const [doc, fields] = await Promise.all([catalogue(), siteFields()]);
   return published(doc, fields);
 }
+export async function checkLiveQuestions(doc, site) {
+  if (!site?.fields?.studio) return;
+  const packs = await Promise.all(
+    Object.values(doc.items)
+      .filter((i) => i.live)
+      .map((i) => revision(i.live.hash)),
+  );
+  return auditQuestions(packs, site);
+}
 export function authorize(user, task) {
   if (!user || !can(user, task)) throw new RequestError("Acceso restringido.", 403);
 }
@@ -136,6 +146,16 @@ export async function preview(user, raw, mode = "create", commit = null, version
   }
   const infos = packs.map(describe);
   checkDuplicates(doc, infos);
+  const site = await store().get("site", "main");
+  if (site?.fields?.studio) {
+    const replaced = new Set(infos.map((info) => info.id));
+    const others = await Promise.all(
+      Object.values(doc.items)
+        .filter((i) => i.live && !replaced.has(i.live.id))
+        .map((i) => revision(i.live.hash)),
+    );
+    auditQuestions([...others, ...packs], site);
+  }
   const changes = infos.map((info) => {
     const old = doc.items[info.id]?.draft;
     const state = !old
@@ -230,6 +250,8 @@ export async function editorial(user, input) {
       item.reviewer = user._id;
     } else throw new RequestError("Revisa ambos idiomas y las respuestas antes de publicar.");
   }
+  if (action === "publish" || action === "undo")
+    await checkLiveQuestions(doc, await store().get("site", "main"));
   await commitCatalogue(doc, user, action, id || "settings");
   return { ok: true };
 }

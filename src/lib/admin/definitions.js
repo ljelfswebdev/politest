@@ -58,6 +58,7 @@ export const adminMenu = {
   simulacros: "Simulacros",
   certificados: "Exámenes",
   blog: "Blog",
+  marketing: "Marketing",
   importar: "Importar JSON",
   informes: "Avisos",
   alumnos: "Alumnos",

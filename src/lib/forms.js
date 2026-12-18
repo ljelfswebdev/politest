@@ -1,3 +1,4 @@
+import { siteOrigin } from "./site-origin.js";
 import { createHash } from "node:crypto";
 import { store, conflict, update } from "./db.js";
 import { RequestError } from "./request-error.js";
@@ -51,7 +52,7 @@ async function notify(row, site, send) {
     process.env.CONTACT_RECIPIENT_EMAIL;
   let sent = false;
   try {
-    const base = new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").origin;
+    const base = siteOrigin();
     const link = base + "/" + getAdminPath() + "/envios/" + row._id;
     if (validInbox(recipient))
       sent = await send({

@@ -1,3 +1,4 @@
+import { databaseStatus } from "../src/lib/database-status.js";
 import { readFileSync } from "node:fs";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
@@ -26,7 +27,7 @@ try {
   const reason =
     error.status === 409
       ? "La edición de origen ha cambiado. Revisa el catálogo antes de publicar."
-      : error.code ||
+      : (error.code && databaseStatus(error)) ||
         (/mongo|uri|password|hostname/i.test(error.name + error.message)
           ? error.name
           : error.message);

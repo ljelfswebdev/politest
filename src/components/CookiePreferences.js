@@ -1,10 +1,11 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import Link from "@/components/SiteLink";
-import { choosePreferences, preferenceChoice } from "@/lib/preferences";
+import { campaignAllowed, choosePreferences, preferenceChoice } from "@/lib/preferences";
 
-export default function CookiePreferences({ copy }) {
+export default function CookiePreferences({ copy, measurement }) {
   const [open, setOpen] = useState(false);
+  const [measure, track] = useState(false);
   const manage = useRef(null);
   const banner = useRef(null);
   const revisiting = useRef(false);
@@ -15,7 +16,7 @@ export default function CookiePreferences({ copy }) {
     if (open && revisiting.current) banner.current?.focus({ preventScroll: true });
   }, [open]);
   function decide(allow) {
-    choosePreferences(allow);
+    choosePreferences(allow, measure);
     setOpen(false);
     if (revisiting.current) manage.current.focus({ preventScroll: true });
     revisiting.current = false;
@@ -28,6 +29,7 @@ export default function CookiePreferences({ copy }) {
         className="font-bold underline underline-offset-4 hover:text-white"
         aria-expanded={open}
         onClick={() => {
+          track(campaignAllowed());
           revisiting.current = true;
           setOpen(true);
           banner.current?.focus({ preventScroll: true });
@@ -74,6 +76,17 @@ export default function CookiePreferences({ copy }) {
               {copy.policy}
             </Link>
           </p>
+          {measurement && (
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={measure}
+                onChange={(e) => track(e.target.checked)}
+              />
+              {measurement}
+            </label>
+          )}
           <div className="grid gap-2.5">
             <button className="btn btn-primary w-full" type="button" onClick={() => decide(true)}>
               {copy.accept}

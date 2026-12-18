@@ -1,3 +1,4 @@
+import Mix from "@/components/learning/Mix";
 import Link from "@/components/SiteLink";
 import { Section, Head, Action } from "@/components/ui/Shared";
 import { session, studyHistory, publicCatalogue } from "@/lib/auth";
@@ -16,6 +17,7 @@ export default async function Page({ searchParams }) {
     {
       lessons,
       settings: {
+        studio,
         listings: { practice: copy },
       },
     },
@@ -75,6 +77,13 @@ export default async function Page({ searchParams }) {
             Continuar
           </Action>
         </div>
+      )}
+      {studio && (
+        <Mix
+          copy={studio}
+          topics={topics.filter((t) => !t.locked && t.level === "Examen")}
+          signed={!!user}
+        />
       )}
       <TopicPicker
         topics={topics}

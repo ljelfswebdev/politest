@@ -1,13 +1,14 @@
-import { restoreContent } from "../src/lib/admin/backup.js";
+import { siteOrigin, hasLaunchDomain } from "../src/lib/site-origin.js";
+import { restoreContent, validateBackup } from "../src/lib/admin/backup.js";
 import { readFileSync } from "node:fs";
 import { cloudReady } from "../src/lib/admin/media.js";
 import { mailProvider } from "../src/lib/mail.js";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import { databaseName, dbConnect, store } from "../src/lib/db.js";
-import { catalogue, published } from "../src/lib/admin/catalogue.js";
+import { requiresSiteAccess } from "../src/lib/preview-access.js";
 import { createUser } from "../src/lib/auth.js";
-import { billingReady } from "../src/lib/billing/stripe.js";
+import { databaseStatus } from "../src/lib/database-status.js";
 import { getAdminPath } from "../src/lib/admin-path.js";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
@@ -24,16 +25,104 @@ async function run() {
   );
   if (operation === "launch") {
     const blockers = [];
-    if (!billingReady()) blockers.push("Facturación, correo y portal");
-    if (!(e.SUPPORT_EMAIL || e.CONTACT_RECIPIENT_EMAIL) || !e.CRON_SECRET)
-      blockers.push("Soporte o tarea programada");
-    if (!e.NEXT_PUBLIC_SITE_URL?.startsWith("https://")) blockers.push("Dominio HTTPS");
+    if (!mailProvider()) blockers.push("Correo");
+    if (!cloudReady()) blockers.push("Cloudinary");
+    if (!(e.SUPPORT_EMAIL || e.CONTACT_RECIPIENT_EMAIL)) blockers.push("Soporte");
+    try {
+      console.log("Dirección del entorno ·", siteOrigin(e));
+      if (!hasLaunchDomain(e))
+        blockers.push(
+          "Dominio HTTPS de producción · la dirección de desarrollo es válida solo para las pruebas locales",
+        );
+    } catch {
+      blockers.push("Dominio HTTPS de producción · revisa NEXT_PUBLIC_SITE_URL");
+    }
     if (!e.AUTH_SECRET || e.AUTH_SECRET.length < 32) blockers.push("Secreto de sesión");
-    const { lessons, papers } = await published(await catalogue());
-    console.log("Catálogo publicado", lessons.length, "temas", papers.length, "simulacros");
-    blockers.push(
-      "Revisar las opciones, las soluciones y las bases de la convocatoria",
-      "Revisión legal y fiscal antes de activar cobros",
+    if (requiresSiteAccess(e)) blockers.push("Vista previa protegida");
+    if (e.POLITEST_DISABLE_EXTERNAL === "1" || e.POLITEST_DEMO === "1")
+      blockers.push("Modo de prueba");
+    const c = await mongoose
+      .createConnection(e.MONGODB_URI, { dbName: databaseName(), serverSelectionTimeoutMS: 6000 })
+      .asPromise();
+    try {
+      const collection = (name) => c.db.collection(name);
+      const [site, doc, posts, media] = await Promise.all([
+        collection("site").findOne({ _id: "main" }),
+        collection("catalogues").findOne({ _id: "main" }),
+        collection("posts")
+          .find({ state: "release", releaseAt: { $lte: Date.now() } }, { projection: { _id: 1 } })
+          .toArray(),
+        collection("media")
+          .find({}, { projection: { _id: 1, url: 1 } })
+          .toArray(),
+      ]);
+      if (!site || !doc) blockers.push("Catálogo incompleto");
+      else {
+        const ids = [
+          ...new Set(
+            Object.values(doc.items)
+              .flatMap((i) => [i.draft?.hash, i.live?.hash])
+              .filter(Boolean),
+          ),
+        ];
+        const revisions = await collection("revisions")
+          .find({ _id: { $in: ids } }, { projection: { _id: 1, key: 1, pack: 1 } })
+          .toArray();
+        const items = validateBackup({
+          format: "politest-1",
+          fields: site.fields,
+          diagnostic: site.diagnostic,
+          posts,
+          media,
+          revisions,
+          items: doc.items,
+        });
+        const live = Object.values(items)
+          .map((i) => i.live)
+          .filter(Boolean);
+        const count = (k) => live.filter((i) => i.kind === k).length;
+        const fields = site.fields;
+        const cards = fields.vocabulary?.reduce((n, t) => n + t.cards.length, 0) || 0;
+        console.log(
+          "Catálogo verificado ·",
+          count("lesson"),
+          "temas ·",
+          count("paper"),
+          "simulacros ·",
+          cards,
+          "tarjetas ·",
+          posts.length,
+          "artículos",
+        );
+        if (
+          !fields.studio ||
+          count("lesson") < 80 ||
+          count("paper") < 50 ||
+          cards < 600 ||
+          posts.length < 15
+        )
+          blockers.push("Edición de lanzamiento");
+        if (fields.pricing?.monthlyPrice !== "3,99 €") blockers.push("Precio de Plus");
+        for (const f of fields.forms.items) {
+          if (!(
+            site.formRecipients?.[f.id] ||
+            e.FORM_NOTIFICATION_EMAIL ||
+            e.CONTACT_RECIPIENT_EMAIL
+          ))
+            blockers.push("Destinatario · " + f.id);
+        }
+        console.log(
+          "Plantillas enlazadas ·",
+          fields.exam?.sessions.filter((x) => x.keyPdf).length || 0,
+          "de",
+          fields.exam?.sessions.length || 0,
+        );
+      }
+    } finally {
+      await c.close();
+    }
+    console.log(
+      "Comprobación de solo lectura. Verifica en producción la entrega de correo, la subida de medios, el aviso legal y el contenido editorial.",
     );
     if (blockers.length) {
       console.error("Pendiente · " + blockers.join(" · "));
@@ -97,7 +186,7 @@ try {
   await run();
 } catch (err) {
   const dbIssue = err.code || /mongo|uri|password|hostname/i.test(err.name + " " + err.message);
-  console.error(dbIssue ? "MongoDB no disponible · " + (err.code || err.name) : err.message);
+  console.error(dbIssue ? databaseStatus(err) : err.message);
   process.exitCode = 1;
 } finally {
   await mongoose.disconnect();

@@ -32,6 +32,12 @@ export async function dbConnect() {
           db.collection("submissions").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
           db.collection("posts").createIndex({ state: 1, releaseAt: -1 }),
           db.collection("revisions").createIndex({ key: 1, created: -1 }),
+          db
+            .collection("marketing_production_signals")
+            .createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
+          db
+            .collection("marketing_sandbox_signals")
+            .createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
           db.collection("events").createIndex({ status: 1, created: -1 }),
         ]);
         return m;

@@ -3,7 +3,7 @@ import Icon from "./ui/Icon";
 import FaqItem from "./ui/FaqItem";
 import { Action, Label, Section, IconTile, Tag } from "./ui/Shared";
 import { hasPlus, tierOverride } from "@/lib/billing/access";
-import { price } from "@/lib/learning/constants";
+import { monthlyPrice } from "@/lib/learning/constants";
 export function Comparison({ profiles }) {
   if (profiles.length === 1)
     return (
@@ -69,7 +69,7 @@ export function Faq({ faq, copy }) {
     </div>
   );
 }
-export function Plans({ data, user, ready, compact = false }) {
+export function Plans({ data, user, compact = false }) {
   const plus = hasPlus(user);
   const managed = tierOverride(user) !== "auto";
   const {
@@ -94,7 +94,7 @@ export function Plans({ data, user, ready, compact = false }) {
           >
             <Heading className="h4">{paid ? c.plusTitle : c.freeTitle}</Heading>
             <p>
-              <strong className="h2">{paid ? price : "0 €"}</strong>
+              <strong className="h2">{paid ? monthlyPrice(c) : "0 €"}</strong>
               {paid && " / mes"}
             </p>
             <ul className="grid gap-3">
@@ -105,6 +105,16 @@ export function Plans({ data, user, ready, compact = false }) {
                   ts.reduce((n, t) => n + t.count, 0),
                 ),
                 c.paperCount.replace("{n}", ps.length),
+                ...(data.settings.studio
+                  ? [
+                      data.settings.studio.cardCount.replace(
+                        "{n}",
+                        data.settings.vocabulary
+                          .filter((d) => paid || d.access === "free")
+                          .reduce((n, d) => n + d.cards.length, 0),
+                      ),
+                    ]
+                  : []),
                 c.attempts,
                 c.progress,
               ].map((v) => (
@@ -127,30 +137,17 @@ export function Plans({ data, user, ready, compact = false }) {
                       ? "/mi-cuenta/suscripcion"
                       : compact
                         ? "/precios"
-                        : !ready
-                          ? "/simulacros?acceso=free"
-                          : user
-                            ? "/mi-cuenta/suscripcion"
-                            : "/registro?next=/mi-cuenta/suscripcion"
+                        : c.interestLink || "/contacto"
                 }
               >
                 {!paid
                   ? c.freeButton
-                  : managed
+                  : managed || plus
                     ? "Ver mi acceso"
-                    : plus
-                      ? "Gestionar suscripción"
-                      : compact
-                        ? c.plusButton
-                        : ready
-                          ? "Desbloquear todo por " + price + "/mes"
-                          : "Ver simulacros gratis"}
+                    : compact
+                      ? c.plusButton
+                      : c.interestButton || c.plusButton}
               </Action>
-              {paid && !compact && !ready && !plus && !managed && (
-                <p className="mt-3 text-sm text-cloud">
-                  Las altas de pago aún no están disponibles.
-                </p>
-              )}
             </div>
           </div>
         );

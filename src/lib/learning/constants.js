@@ -6,7 +6,9 @@ export const stages = {
 };
 export const stageList = Object.keys(stages);
 export const preferences = { es: "Español", en: "English", both: "En paralelo" };
-export const price = "2,99 €";
+export const fee = 399;
+export const price = (fee / 100).toFixed(2).replace(".", ",") + " €";
+export const monthlyPrice = (pricing) => pricing?.monthlyPrice || price;
 export function routeName(id, profiles = []) {
   return (
     profiles.find((r) => r.id === id)?.title ||
@@ -33,7 +35,7 @@ export const personalMenu = {
   simulacros: "Simulacros",
   errores: "Mis errores",
   guardados: "Guardados",
-  suscripcion: "Suscripción",
+  suscripcion: "Mi plan",
   perfil: "Perfil",
 };
 export const sectionLink = (id) => "/mi-cuenta" + (id ? "/" + id : "");

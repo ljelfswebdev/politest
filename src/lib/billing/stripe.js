@@ -8,8 +8,10 @@ import { fee, paidThrough, hasPaidPlus, tierOverride, hasSubscription } from "./
 const config = process.env;
 const url = () => siteUrl() + "/mi-cuenta/suscripcion";
 const live = () => config.STRIPE_SECRET_KEY?.startsWith("sk_live_");
+// This edition supports manual grants only. Credentials cannot switch on billing.
+export const paymentsEnabled = false;
 export function billingReady() {
-  if (process.env.POLITEST_DEMO === "1") return false;
+  if (!paymentsEnabled || process.env.POLITEST_DEMO === "1") return false;
   return !!(
     config.STRIPE_PRICE_ID &&
     config.STRIPE_PRODUCT_ID &&

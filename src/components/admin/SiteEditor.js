@@ -10,9 +10,17 @@ import { formats } from "@/lib/learning/exercises";
 import Tabs from "./Tabs";
 import { MenuEditor, FormsEditor } from "./CollectionEditors";
 
+import { studioLabels } from "@/lib/admin/studio-labels";
 import { examLabels, emptySession } from "@/lib/admin/exam-labels";
 const labels = {
   ...examLabels,
+  reinforcement: ["Free follow-up lessons", "Refuerzo gratuito por unidad"],
+  answerKeys: ["Verified keys, questions 1–21", "Plantillas verificadas, preguntas 1–21"],
+  studio: ["Study controls", "Controles de estudio"],
+  vocabulary: ["Vocabulary sets", "Series de vocabulario"],
+  tip: ["Study tip", "Consejo"],
+  example: ["English example", "Ejemplo en inglés"],
+  diagnostics: ["Diagnostic variants", "Variantes de diagnóstico"],
   contact: ["Contact", "Contacto"],
   helpTitle: ["Help heading", "Título de ayuda"],
   helpText: ["Help text", "Texto de ayuda"],
@@ -38,6 +46,9 @@ const labels = {
   freeDetails: ["Free plan details", "Detalles del plan gratuito"],
   freeTitle: ["Free plan heading", "Título del plan gratuito"],
   plusButton: ["Plus button", "Botón de Plus"],
+  monthlyPrice: ["Monthly display price in euros", "Precio mensual en euros"],
+  interestLink: ["Plus interest form URL", "URL del formulario de interés en Plus"],
+  interestButton: ["Plus interest button", "Botón de interés en Plus"],
   plusDetails: ["Plus details", "Detalles de Plus"],
   plusTitle: ["Plus heading", "Título de Plus"],
   lessonCount: ["Lesson count · {n}", "Número de temas · {n}"],
@@ -401,6 +412,7 @@ export default function SiteEditor({ initial, version, ready, listing, diagnosti
     [notice, note] = useState(""),
     [error, fail] = useState(""),
     [revision, setVersion] = useState(version);
+  const [part, setPart] = useState("0");
   const groups = Object.keys(initial);
   const tabs = groups.length > 1;
   const banner = active === "guest" || active === "member";
@@ -456,7 +468,65 @@ export default function SiteEditor({ initial, version, ready, listing, diagnosti
         className="grid min-w-0 gap-4"
         inert={busy || upload}
       >
-        {active === "menus" ? (
+        {active === "studio" ? (
+          Object.entries(state.studio).map(([key, v]) => (
+            <EditValue
+              key={key}
+              field={key}
+              label={studioLabels[key]?.[en ? 0 : 1] || caption(key, en)}
+              en={en}
+              value={v}
+              change={(x) => change({ ...state.studio, [key]: x })}
+            />
+          ))
+        ) : ["diagnostics", "vocabulary"].includes(active) ? (
+          <>
+            <SelectField
+              label={caption(active, en)}
+              value={part}
+              onChange={setPart}
+              choices={Object.fromEntries(
+                state[active].map((a, i) => [i, i + 1 + " · " + (a.name || caption(active, en))]),
+              )}
+            />
+            {active === "vocabulary" && (
+              <>
+                <EditValue
+                  field="name"
+                  value={state[active][+part].name}
+                  change={(name) =>
+                    change(state[active].map((a, i) => (i === +part ? { ...a, name } : a)))
+                  }
+                  en={en}
+                />
+                <SelectField
+                  label={en ? "Access" : "Acceso"}
+                  value={state[active][+part].access}
+                  onChange={(access) =>
+                    change(state[active].map((a, i) => (i === +part ? { ...a, access } : a)))
+                  }
+                  choices={{ free: en ? "Free" : "Gratis", plus: "Plus" }}
+                />
+              </>
+            )}
+            <EditValue
+              key={part}
+              field={active === "vocabulary" ? "cards" : "questions"}
+              label={
+                active === "vocabulary" ? (en ? "Cards" : "Tarjetas") : caption("questions", en)
+              }
+              value={active === "vocabulary" ? state[active][+part].cards : state[active][+part]}
+              change={(xs) =>
+                change(
+                  state[active].map((a, i) =>
+                    i !== +part ? a : active === "vocabulary" ? { ...a, cards: xs } : xs,
+                  ),
+                )
+              }
+              en={en}
+            />
+          </>
+        ) : active === "menus" ? (
           <MenuEditor value={state.menus} change={change} en={en} />
         ) : active === "forms" ? (
           <FormsEditor value={state.forms} change={change} en={en} />

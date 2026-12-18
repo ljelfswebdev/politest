@@ -81,7 +81,7 @@ export default function Header({ signedIn, nav, mobileLinks }) {
   }, [path]);
 
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 64rem)");
+    const desktop = window.matchMedia("(min-width: 72rem)");
     const dismiss = () => menu.current?.close();
     desktop.addEventListener("change", dismiss);
     window.addEventListener("popstate", dismiss);
@@ -101,7 +101,7 @@ export default function Header({ signedIn, nav, mobileLinks }) {
           <Brand />
           <nav
             aria-label="Principal"
-            className="hidden min-w-0 items-center gap-4 overflow-x-auto whitespace-nowrap lg:flex xl:gap-7"
+            className="hidden min-w-0 items-center gap-4 overflow-x-auto whitespace-nowrap min-[72rem]:flex xl:gap-5"
           >
             {nav.map(({ link: url, label }, index) => (
               <Link
@@ -114,16 +114,16 @@ export default function Header({ signedIn, nav, mobileLinks }) {
               </Link>
             ))}
           </nav>
-          <div className="flex shrink-0 items-center gap-2 lg:gap-4 xl:gap-6">
+          <div className="flex shrink-0 items-center gap-2 min-[72rem]:gap-4 xl:gap-6">
             <ThemeToggle className="theme-outside" />
             {signedIn ? (
               <Link href="/mi-cuenta" className="btn btn-primary btn-small">
-                <Icon className="hidden lg:block" name="user" size={19} />
+                <Icon className="hidden min-[72rem]:block" name="user" size={19} />
                 Mi cuenta
               </Link>
             ) : (
               <>
-                <div className="hidden items-center gap-4 lg:flex xl:gap-6">
+                <div className="hidden items-center gap-4 min-[72rem]:flex xl:gap-6">
                   <Link
                     href="/login"
                     className="inline-flex min-h-11 items-center gap-2 font-bold hover:text-secondary"
@@ -135,14 +135,14 @@ export default function Header({ signedIn, nav, mobileLinks }) {
                     Crear cuenta
                   </Action>
                 </div>
-                <div className="lg:hidden">
+                <div className="min-[72rem]:hidden">
                   <Action size="small" href="/diagnostico" icon={null}>
                     Test gratis
                   </Action>
                 </div>
               </>
             )}
-            <div className="lg:hidden">
+            <div className="min-[72rem]:hidden">
               <button
                 type="button"
                 aria-controls="movil"

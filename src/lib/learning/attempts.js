@@ -96,11 +96,51 @@ export async function start(input, owner, user) {
     source = "diagnostic";
     const site = await siteDocument();
     hash = "v" + site.v;
-    questions = site.diagnostic.map((q) => ({
+    const versions = [site.diagnostic, ...(site.fields.diagnostics || [])];
+    const selected =
+      versions[previous.filter((a) => a.mode === "diagnostic").length % versions.length];
+    questions = selected.map((q) => ({
       ...q,
-      slug: lessons.find((t) => t.id === q.topicId)?.slug,
+      group: lessons.find((t) => t.id === q.topicId)?.title.es,
+      slug: allowed.find((t) => t.id === q.topicId)?.slug,
       block: linkedBlock(q),
     }));
+  } else if (mode === "offline") {
+    if (!user || user._id !== owner) fail("Inicia sesión.", 401);
+    const t = allowed.find((x) => x.id === input.topic && x.access === "free");
+    if (!t) fail();
+    const pack = await revision(t.hash);
+    const seen = new Set(previous.flatMap((a) => a.issued || []));
+    questions = shuffle(pack.questions.filter((q) => q.type === "single" && q.stage !== "selfTest"))
+      .sort((a, b) => Number(seen.has(a.id)) - Number(seen.has(b.id)))
+      .slice(0, 10)
+      .map((q) => ({ ...q, topicId: t.id, slug: t.slug, block: linkedBlock(q) }));
+    if (!questions.length) fail();
+    source = t.id;
+    topic = t.id;
+    title = t.title.en;
+    hash = t.hash;
+  } else if (mode === "saved") {
+    if (!user || user._id !== owner) fail("Inicia sesión.", 401);
+    const notes = (user.studyNotes || [])
+      .filter((n) => permitted(n, user))
+      .filter((n) => !input.question || n.question === input.question);
+    const saved = await Promise.all(
+      shuffle(notes)
+        .slice(0, [5, 10, 20].includes(input.count) ? input.count : 10)
+        .map(async (n) => {
+          const a = await store().get("attempts", n.attempt);
+          if (!a?.submitted || a.owner !== owner || !permitted(a, user)) return null;
+          if (a.access === "plus") access = "plus";
+          const q = a.questions.find((x) => x.id === n.question);
+          if (!q) return null;
+          return q;
+        }),
+    );
+    questions = saved.filter(Boolean);
+    if (!questions.length) fail("No hay preguntas guardadas disponibles.", 422);
+    title = settings.studio?.saved || "Guardadas";
+    source = "saved";
   } else if (mode === "paper") {
     const p = papers.find((p) => p.slug === input.slug);
     if (!p) fail();
@@ -118,8 +158,10 @@ export async function start(input, owner, user) {
       // Resolve only public lesson references. Never give out restricted content.
       questions = questions.map((q) => {
         const [slug, block] = q.anchor?.split("#") || [];
-        const topic = allowed.find((l) => l.slug === slug);
-        return topic ? { ...q, slug, block, topicId: topic.id } : q;
+        const topic = lessons.find((l) => l.slug === slug);
+        return topic
+          ? { ...q, ...(permitted(topic, user) ? { slug, block } : {}), topicId: topic.id }
+          : q;
       });
       if (input.minutes === 15 || input.minutes === 20) minutes = input.minutes;
     }
@@ -240,6 +282,10 @@ export async function start(input, owner, user) {
     const used = new Set(past.flatMap((a) => a.issued || a.results?.map((q) => q.id) || []));
     if (!input.replay && pool.every((q) => used.has(q.id)))
       fail("Ya has visto todas las series. Vuelve al tema y elige Repasar para repetirlas.", 409);
+    if (!input.replay && !pack.patterns) {
+      const issued = new Set(previous.flatMap((a) => a.issued || []));
+      pool.sort((a, b) => Number(issued.has(a.id)) - Number(issued.has(b.id)));
+    }
     questions = shuffle(pool.slice(0, sessionLength)).map((q) => ({
       ...q,
       topicId: topic,
@@ -254,6 +300,16 @@ export async function start(input, owner, user) {
     title = t.title.en + " · " + formats[input.format] + " · " + stages[stage];
   } else if (["mixed", "quick", "retry", "focus"].includes(mode)) {
     if (mode === "focus" && input.stage) fail();
+    const custom = mode === "mixed" && route === examRoute;
+    if (custom && input.filter && !["unseen", "errors", "bookmarks"].includes(input.filter))
+      fail("Filtro no válido.", 422);
+    if (custom && input.count !== undefined && ![5, 10, 20].includes(input.count))
+      fail("Número de preguntas no válido.", 422);
+    if (custom && input.topic && !lessons.some((t) => t.id === input.topic && t.level === "Examen"))
+      fail();
+    if (custom && input.difficulty && !["easy", "medium", "hard"].includes(input.difficulty))
+      fail();
+    const count = custom ? input.count || 10 : 10;
     const queue = reviewQueue(previous);
     const pool = input.topic
       ? allowed.filter((t) => t.id === input.topic)
@@ -273,7 +329,7 @@ export async function start(input, owner, user) {
         : 0;
     const subset = shuffle(pool)
       .sort((a, b) => priority(b) - priority(a))
-      .slice(0, 10);
+      .slice(0, custom ? 30 : 10);
     const packs = await Promise.all(subset.map((t) => revision(t.hash)));
     const seen = new Set(previous.flatMap((p) => p.issued || p.results?.map((r) => r.id) || []));
     const due = new Set(queue.filter((r) => r.due <= Date.now()).map((r) => r.key));
@@ -284,7 +340,11 @@ export async function start(input, owner, user) {
         : 2) + Number(seen.has(q.id));
     let candidates = packs.flatMap((p) =>
       p.questions
-        .filter((q) => q.stage !== "selfTest" && (!stage || q.stage === stage))
+        .filter(
+          (q) =>
+            q.stage !== "selfTest" &&
+            (!custom || !input.difficulty || q.stage === input.difficulty),
+        )
         .map((q) => ({
           ...q,
           topicId: p.topic.id,
@@ -302,6 +362,13 @@ export async function start(input, owner, user) {
       if (!Object.hasOwn(formats, input.format)) fail();
       candidates = candidates.filter((q) => q.type === input.format);
     }
+    if (custom && input.filter === "unseen") candidates = candidates.filter((q) => !seen.has(q.id));
+    if (custom && input.filter === "errors") {
+      const mistakes = new Set(queue.map((q) => q.key));
+      candidates = candidates.filter((q) => mistakes.has(q.topicId + "/" + q.objective));
+    }
+    if (custom && input.filter === "bookmarks")
+      candidates = candidates.filter((q) => user?.bookmarks?.includes(q.topicId));
     if (!candidates.length) fail("No hay ejercicios disponibles de este tipo.");
     const signatures = new Set();
     const ranked = shuffle(candidates)
@@ -314,14 +381,25 @@ export async function start(input, owner, user) {
         signatures.add(signature);
         return true;
       });
-    if (ranked.length < 7) fail("Este ejercicio no tiene suficientes preguntas.");
+    if (!custom && ranked.length < 7) fail("Este ejercicio no tiene suficientes preguntas.");
     if (mode === "mixed" && route === examRoute) {
       // Cycle through subjects, with previously studied topics and outstanding errors first.
-      const groups = [...Map.groupBy(ranked, (q) => q.topicId).values()];
+      if (input.filter === "unseen" && ranked.length < count)
+        fail(
+          "Quedan " +
+            ranked.length +
+            " preguntas nuevas. Elige una serie más corta o cambia el filtro.",
+          422,
+        );
       questions = [];
-      while (questions.length < Math.min(10, ranked.length)) {
-        for (const group of groups)
-          if (group.length && questions.length < 10) questions.push(group.shift());
+      for (const repeat of [false, true]) {
+        const bucket = ranked.filter((q) => seen.has(q.id) === repeat);
+        const groups = [...Map.groupBy(bucket, (q) => q.topicId).values()];
+        const target = Math.min(count, questions.length + bucket.length);
+        while (questions.length < target)
+          for (const group of groups) {
+            if (group.length && questions.length < target) questions.push(group.shift());
+          }
       }
       cumulative = true;
     } else if (mode === "mixed") {
@@ -382,9 +460,10 @@ export async function start(input, owner, user) {
     timed: !!deadline,
     practice:
       mode !== "paper" &&
+      mode !== "offline" &&
       mode !== "diagnostic" &&
       stage !== "selfTest" &&
-      !(["mixed", "focus", "quick"].includes(mode) && input.feedback === "end"),
+      !(["mixed", "focus", "quick", "saved"].includes(mode) && input.feedback === "end"),
     questions: questions.map(freeze),
     answers: {},
     assisted: {},
@@ -399,7 +478,7 @@ export async function start(input, owner, user) {
 export async function owned(id, owner, user) {
   const a = owner && (await store().get("attempts", id));
   if (!a || a.owner !== owner) fail("No se encuentra este intento.");
-  if (!a.submitted && !a.deadline && !permitted(a, user))
+  if (!a.submitted && (a.exam || !a.deadline) && !permitted(a, user))
     fail("Tu borrador está guardado. Reactiva Plus para continuar.", 403);
   return a;
 }
@@ -414,13 +493,37 @@ export async function saveAnswer(id, owner, user, input) {
   a.lastActive = Date.now();
   return project(await store().save("attempts", applyChange(a, input), a.v));
 }
+export async function importWorksheet(user, input) {
+  if (!user || typeof input?.id !== "string" || !Array.isArray(input.answers)) fail();
+  const a = await owned(input.id, user._id, user);
+  if (a.mode !== "offline" || a.access !== "free") fail();
+  if (a.submitted) return { id: a._id };
+  if (a.v !== input.version) conflict();
+  if (
+    input.answers.length !== a.questions.length ||
+    !input.answers.every(
+      (value, i) => typeof value === "string" && a.questions[i].options.some((o) => o.id === value),
+    )
+  ) {
+    fail("Revisa las respuestas.", 422);
+  }
+  const answers = Object.fromEntries(a.questions.map((q, i) => [q.id, input.answers[i]]));
+  await finishAttempt(a._id, user._id, user, a.v, answers);
+  return { id: a._id };
+}
+
 export async function submit(id, owner, user, expected) {
+  return finishAttempt(id, owner, user, expected);
+}
+
+async function finishAttempt(id, owner, user, expected, worksheetAnswers) {
   return update("attempts", id, (a) => {
     if (!owner || a.owner !== owner) fail();
     if (a.submitted) return null;
-    if (!a.deadline && !permitted(a, user)) fail("Acceso restringido.", 403);
+    if ((a.exam || !a.deadline) && !permitted(a, user)) fail("Acceso restringido.", 403);
     const now = Date.now();
     if (expected !== undefined && expected !== a.v && (!a.deadline || a.deadline > now)) conflict();
+    if (worksheetAnswers) a.answers = worksheetAnswers;
     a.submitted = Math.min(now, a.deadline || now);
     a.localDay = dayKey(a.submitted, user?.zone);
     const scored = a.exam ? scoredQuestions(a.questions, a.exam.annulled) : a.questions;

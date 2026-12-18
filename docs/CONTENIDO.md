@@ -1,5 +1,23 @@
 # Inglés para el ingreso en la Guardia Civil
 
+## Catálogo publicado el 18 de diciembre de 2026
+
+| Material | Gratis | Total con Plus |
+| --- | ---: | ---: |
+| Temas de gramática | 18 | 60 |
+| Preguntas guiadas de gramática | 720 | 2.400 |
+| Unidades de examen | 6 | 20 |
+| Preguntas de unidades | 600 | 2.000 |
+| Simulacros | 15 | 50 |
+| Preguntas de simulacros, incluidas las reservas | 315 | 1.050 |
+| Tarjetas de vocabulario | 180 | 600 |
+
+Hay tres diagnósticos de diez preguntas y tres ejemplos. Los simulacros no se utilizan como fuente de las series mixtas. Cada unidad de examen contiene tres series de diez por dificultad y una autoevaluación de diez. Los ejercicios de refuerzo conservan ocho formatos. La cifra de enunciados únicos excluye las variaciones que reutilizan los patrones de la práctica de gramática.
+
+El archivo incluye enlaces a los 20 modelos y nueve plantillas. La sesión de Canarias de 2022 sigue sin plantilla verificada. Solo se habilita la corrección automática cuando la clave está vinculada a los dos modelos concretos y a su plantilla. Se han cargado las dos claves de 2026.
+
+## Historial del 15 de diciembre
+
 La edición preparada el 15 de diciembre de 2026 trabaja la prueba de lengua inglesa de la Escala de Cabos y Guardias. El catálogo editorial privado se valida por separado. Esta página documenta su contenido y su criterio de selección. La publicación efectiva se comprueba en MongoDB.
 
 ## Auditoría y prioridades

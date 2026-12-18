@@ -1,7 +1,8 @@
 "use client";
+import { track } from "@/components/Campaign";
 import { useLanguage } from "../ui/Language";
 import Link from "@/components/SiteLink";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { request } from "@/lib/client";
 import { preferences } from "@/lib/learning/constants";
 import PasswordField from "../ui/PasswordField";
@@ -25,6 +26,7 @@ export function Form({
     set({ busy: true });
     try {
       const result = await request(path, { ...values, ...data });
+      if (path === "auth/register") track("register");
       if (result.next || result.url) {
         const destination = result.next || result.url;
         if (path === "auth/reset" || path === "auth/verify") location.replace(destination);
@@ -305,10 +307,7 @@ export function Profile({ profile, profiles, mailReady }) {
           <summary className="font-bold text-error">Eliminar mi cuenta</summary>
           <div className="mt-4">
             <Form path="auth/delete" label="Eliminar definitivamente" variant="outline">
-              <p>
-                Se eliminarán tu cuenta y todos tus intentos. Si tienes una suscripción, cancélala
-                primero y espera al fin del periodo pagado.
-              </p>
+              <p>Se eliminarán tu cuenta y todos tus intentos.</p>
               <PasswordField
                 id="confirm"
                 label="Confirma tu contraseña"
@@ -321,43 +320,6 @@ export function Profile({ profile, profiles, mailReady }) {
           </div>
         </details>
       </div>
-    </div>
-  );
-}
-export function Pending() {
-  const [expired, set] = useState(false);
-  useEffect(() => {
-    let n = 0;
-    const timer = setInterval(async () => {
-      try {
-        const r = await request("billing/status");
-        if (r.active || !r.pending) {
-          clearInterval(timer);
-          location.replace("/mi-cuenta/suscripcion");
-        }
-      } catch {}
-      if (++n === 10) {
-        set(true);
-        clearInterval(timer);
-      }
-    }, 3000);
-    return () => clearInterval(timer);
-  }, []);
-  return (
-    <div className="grid gap-3" role="status">
-      <p>Estamos confirmando el pago. Tu plan se actualizará cuando recibamos la confirmación.</p>
-      {expired && (
-        <p>
-          Si sigue pendiente,{" "}
-          <Link className="text-link" href="/ayuda">
-            contacta con el equipo
-          </Link>
-          .
-        </p>
-      )}
-      <button className="btn btn-primary-outline" onClick={() => location.reload()}>
-        Actualizar estado
-      </button>
     </div>
   );
 }

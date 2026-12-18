@@ -3,7 +3,13 @@ import { stageResult } from "./progress.js";
 import { permitted } from "../billing/access.js";
 export function resumeAttempt(history, user, now = Date.now()) {
   return history
-    .filter((a) => !a.submitted && (a.deadline ? a.deadline > now : permitted(a, user)))
+    .filter(
+      (a) =>
+        a.mode !== "offline" &&
+        !a.submitted &&
+        (!a.deadline || a.deadline > now) &&
+        permitted(a, user),
+    )
     .sort((a, b) => (b.lastActive ?? b.started) - (a.lastActive ?? a.started))[0];
 }
 export function nextTask(history, lessons, user, settings) {

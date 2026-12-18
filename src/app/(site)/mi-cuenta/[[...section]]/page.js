@@ -1,3 +1,5 @@
+import Insights from "@/components/account/Insights";
+import { Consent } from "@/components/account/StudyActions";
 import { mailReady } from "@/lib/mail";
 import { notFound, redirect } from "next/navigation";
 import Link from "@/components/SiteLink";
@@ -65,6 +67,10 @@ export default async function Page({ params, searchParams }) {
         }
       >
         {key ? <h1 className="h2">{personalMenu[key]}</h1> : <Campus {...props} />}
+        {["", "progreso", "guardados"].includes(key) && <Insights {...props} section={key} />}
+        {key === "perfil" && data.settings.studio && (
+          <Consent initial={!!user.remindersAt} copy={data.settings.studio} />
+        )}
         {key === "progreso" && <Dashboard {...props} details />}
         {["ejercicios", "simulacros"].includes(key) && <History {...props} section={key} />}
         {key === "errores" && <Errors {...props} />}

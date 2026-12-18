@@ -1,5 +1,18 @@
 # Comprobaciones de Politest
 
+## Edición de lanzamiento del 18 de diciembre de 2026
+
+El terminal del proyecto confirmó la publicación en la base politest. La lectura posterior devolvió 80 temas, 50 simulacros, 600 tarjetas y 15 artículos. Se añadieron ocho artículos y no se archivó ninguno. El export privado utilizado contiene 131 revisiones. Las revisiones anteriores se conservan en MongoDB.
+
+- El error de MongoDB se reprodujo con Node 18.18.2. Los scripts de npm utilizaron Node 22.23.2 con la instalación de nvm existente.
+- Las comprobaciones de contenido encontraron 5.483 enunciados distintos. Se compararon 3.083 conjuntos de opciones y motivos ignorando el orden. Las series repetibles de práctica generada se contabilizan aparte.
+- El verificador importa y vuelve a exportar el catálogo en memoria. Abre los 50 simulacros con un alumno ficticio, baraja las opciones y responde con la clave editorial. Las 50 notas fueron 20/20. Esta prueba confirma la correspondencia de las claves y la corrección automática. Para valorar ambigüedades sigue siendo necesaria la lectura lingüística.
+- La batería incluye 69 pruebas y recorridos de las rutas compiladas con dos conjuntos de datos. Cubre acceso por plan, sesión, intentos ajenos, descargas, privacidad, rotación del diagnóstico, campañas y eventos con consentimiento. Las solicitudes de producción se simulan en memoria.
+- Se verificaron 32 PNG de 1080 × 1350, diez MP4 verticales sin audio de 12 segundos, los textos de 30 días y el archivo comprimido.
+- El informe estático recoge 15 vistas públicas. Quedan por comprobar en un navegador real los recorridos completos con teclado y pantalla táctil, Lighthouse, los enlaces de acceso del dominio definitivo, un envío controlado y una subida a Cloudinary. La política del entorno impidió abrir el archivo local en el navegador.
+- La configuración local usa HTTP en localhost. Al comprobar el entorno de producción valida la dirección HTTPS que realmente se vaya a usar. Revisa los datos del titular en Aviso legal y el texto editorial antes de la apertura.
+
+
 ## Edición Guardia Civil del 15 de diciembre de 2026
 
 Se probó la edición con la variable `POLITEST_TEST_SNAPSHOT` y un almacén aislado. La prueba comprueba exportación y restauración, enlaces del archivo, filtros vacíos y activos, reserva, respuestas en blanco, penalización en tercios, umbrales, identidad de las opciones al barajarlas y acceso a la corrección. Los casos heredados se conservan para los intentos anteriores. Los resultados de navegación manual del día 14 pertenecen a la edición anterior.

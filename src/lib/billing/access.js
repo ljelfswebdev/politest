@@ -1,4 +1,5 @@
-export const fee = 299;
+import { fee } from "../learning/constants.js";
+export { fee };
 export function hasPaidPlus(user, now = Date.now()) {
   const b = user?.billing;
   return Boolean(

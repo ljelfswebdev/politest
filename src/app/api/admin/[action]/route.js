@@ -7,7 +7,7 @@ import { endpoint, json } from "@/lib/api";
 import { authorize, catalogue, preview, editorial, revision } from "@/lib/admin/catalogue";
 import { store, update } from "@/lib/db";
 import { RequestError } from "@/lib/request-error";
-import { roles } from "@/lib/admin/definitions";
+import { roles, can } from "@/lib/admin/definitions";
 export const POST = endpoint(
   async ({ user, body, params: { action } }) => {
     if (action === "submission") return manageSubmission(user, body);
@@ -27,8 +27,30 @@ export const POST = endpoint(
       );
     }
     if (action === "resolve") {
-      authorize(user, "support");
-      await update("reports", body.id, (r) => ({ ...r, status: "resolved", resolver: user._id }));
+      if (!can(user, "review")) authorize(user, "support");
+      if (
+        typeof body.id !== "string" ||
+        typeof body.decision !== "string" ||
+        !["confirmed", "fixed", "held"].includes(body.decision) ||
+        typeof body.comment !== "string" ||
+        !body.comment.trim() ||
+        body.comment.length > 800
+      )
+        throw new RequestError("Indica la decisión y su motivo.", 422);
+      await update("reports", body.id, (r) => ({
+        ...r,
+        status: body.decision === "held" ? "pending" : "resolved",
+        resolver: user._id,
+        review: [
+          ...(r.review || []),
+          {
+            actor: user._id,
+            at: Date.now(),
+            decision: body.decision,
+            comment: body.comment.trim(),
+          },
+        ],
+      }));
       return { ok: true };
     }
     if (action === "tier") return setStudentTier(user, body);

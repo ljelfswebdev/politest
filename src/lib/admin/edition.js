@@ -22,7 +22,12 @@ export function editionDigest({ fields, diagnostic, items, posts }) {
 
 export function editionPlan(data, site, catalogue, posts) {
   ensure(site && catalogue && data.fields?.exam && data.replaces, "edition");
-  const current = editionDigest({ ...site, items: catalogue.items, posts });
+  // The earlier Guardia Civil publication retained superseded posts in the
+  // database. Only ignore those archived rows for this additive release.
+  const sourcePosts = data.fields.studio
+    ? posts.filter((p) => p.state !== "archived" || data.posts.some((row) => row._id === p._id))
+    : posts;
+  const current = editionDigest({ ...site, items: catalogue.items, posts: sourcePosts });
   if (current !== data.replaces) conflict();
   const items = validateBackup(data);
   const live = Object.values(items).map((i) => i.live);
@@ -37,8 +42,20 @@ export function editionPlan(data, site, catalogue, posts) {
     data.diagnostic.every((q) => items[q.topicId]?.live?.access === "free"),
     "diagnostic",
   );
-  // A course change never edits forms, mailbox configuration or account copy.
-  for (const field of ["forms", "account", "cookieBanner", "contact"])
+  // The launch edition can append the two opt-in forms. Existing forms, recipients and account copy stay intact.
+  const forms = site.fields.forms;
+  if (data.fields.studio) {
+    const next = data.fields.forms;
+    ensure(
+      next.contact === forms.contact &&
+        isDeepStrictEqual(next.items.slice(0, forms.items.length), forms.items) &&
+        next.items
+          .slice(forms.items.length)
+          .every((f) => ["plus", "privacidad"].includes(f.id) && !Object.hasOwn(f, "recipient")),
+      "forms",
+    );
+  } else ensure(isDeepStrictEqual(data.fields.forms, forms), "forms");
+  for (const field of ["account", "cookieBanner", "contact"])
     ensure(isDeepStrictEqual(data.fields[field], site.fields[field]), field);
   const byId = new Map(posts.map((p) => [p._id, p]));
   const added = [];
@@ -58,6 +75,7 @@ export function editionPlan(data, site, catalogue, posts) {
   }
   // Keep unpublished work and all previous immutable lesson and mock revisions.
   const archive = [...byId.values()].filter((p) => p.state === "release");
+  if (data.fields.studio) ensure(!archive.length, "posts");
   return { items, added, archive };
 }
 

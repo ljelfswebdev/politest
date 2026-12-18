@@ -1,3 +1,5 @@
+import StructuredData from "@/components/StructuredData";
+import { siteUrl } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import Link from "@/components/SiteLink";
 import { Section, Label, Action } from "@/components/ui/Shared";
@@ -17,7 +19,7 @@ export async function generateMetadata() {
   };
 }
 export default async function Archive() {
-  const { exam: c, requirements } = await siteFields();
+  const { exam: c, requirements, studio } = await siteFields();
   if (!c) notFound();
   const { sessions, ...calculator } = c;
   const groups = Array.from(Map.groupBy(sessions, (s) => s.year)).sort(([a], [b]) =>
@@ -25,6 +27,21 @@ export default async function Archive() {
   );
   return (
     <>
+      {studio && (
+        <StructuredData
+          type="CollectionPage"
+          path={examPath}
+          name={c.title}
+          description={c.intro}
+          details={{
+            hasPart: groups.map(([year]) => ({
+              "@type": "WebPage",
+              name: studio.archiveTitle.replace("{year}", year),
+              url: siteUrl() + examPath + "/" + year,
+            })),
+          }}
+        />
+      )}
       <Section background="navy" layout="grid justify-items-start gap-5">
         <Label light>{c.label}</Label>
         <h1 className="max-w-[23ch]">{c.title}</h1>
@@ -46,7 +63,15 @@ export default async function Archive() {
         <div className="grid min-w-0 gap-10">
           {groups.map(([year, rows]) => (
             <div key={year} className="grid scroll-mt-28 gap-4" id={"convocatoria-" + year}>
-              <h2 className="h3">{year}</h2>
+              <h2 className="h3">
+                {studio ? (
+                  <Link className="text-link" href={examPath + "/" + year}>
+                    {studio.archiveTitle.replace("{year}", year)}
+                  </Link>
+                ) : (
+                  year
+                )}
+              </h2>
               {rows.map((row) => (
                 <article key={row.paperA} className="panel grid gap-4 p-5 sm:p-7">
                   <h3 className="h5">{row.title}</h3>

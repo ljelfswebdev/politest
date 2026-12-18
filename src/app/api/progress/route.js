@@ -6,9 +6,24 @@ export const GET = endpoint(async ({ user, request }) => {
   const { name, _id, email, route, bookmarks, examDate } = requireUser(user);
   if (new URL(request.url).searchParams.has("export")) {
     const all = await store().list("attempts", { owner: _id }, "started", 0, { questions: 0 });
-    return json({ name, email, route, bookmarks, examDate, attempts: all }, 200, {
-      "Content-Disposition": 'attachment; filename="politest.json"',
-    });
+    return json(
+      {
+        name,
+        email,
+        route,
+        bookmarks,
+        examDate,
+        attempts: all,
+        notes: user.studyNotes,
+        words: user.words,
+        minutes: user.studyMinutes,
+        reminders: !!user.remindersAt,
+      },
+      200,
+      {
+        "Content-Disposition": 'attachment; filename="politest.json"',
+      },
+    );
   }
   return (await history(_id)).map(
     ({ _id, title, started, score, submitted, stage, route, mode }) => ({

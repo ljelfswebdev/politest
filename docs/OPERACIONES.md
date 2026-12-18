@@ -46,14 +46,23 @@ Usa una copia actual que incluya también los grupos de formularios, menús, con
 
 El servidor valida los campos y guarda la consulta antes de intentar el envío. El aviso por Resend o SMTP contiene un enlace privado. Verifica que `NEXT_PUBLIC_SITE_URL` sea el dominio del sitio. Si hay un error, revisa la configuración y reintenta el aviso desde **Submissions**. Se permite reintentar un envío pendiente después de dos minutos. El destinatario se toma de la configuración vigente. Dos envíos de la misma solicitud con el mismo identificador y contenido se tratan como una única consulta.
 
-## Stripe y correo
+## Lanzamiento sin cobros
 
-1. Instala las dependencias con npm, configura un producto de desarrollo de Politest y un precio recurrente mensual final de 299 céntimos en EUR. Usa las variables de `.env.example`. El importe no se recibe del navegador.
-2. Configura Stripe Customer Portal con facturas, actualización del método de pago, cancelación al final del periodo y sin cambios a otros productos. Indica su identificador en `STRIPE_PORTAL_CONFIGURATION`. Habilita recibos en Stripe.
-3. Configura un endpoint de eventos de instantánea en `/api/stripe/webhook` con la versión `2025-11-17.clover` y su secreto de firma. Prueba `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `invoice.payment_failed`, altas, cambios y bajas de suscripciones, reembolsos y disputas.
-4. Programa un POST diario a `/api/billing/reconcile` con cabecera `Authorization` de tipo bearer y `CRON_SECRET` aleatorio. Comprueba que `failed` sea cero. Reintenta los eventos fallidos desde Stripe. Los reembolsos y las disputas quedan señalados para revisión manual.
-5. Prueba pago, abandono, autenticación adicional, repetición de eventos, cancelación, reactivación y fin de cobertura antes de activar la configuración comercial. Los datos del portal y la cobertura se vuelven a consultar en Stripe. Una redirección no activa Plus.
-6. En producción usa HTTPS, una base dedicada, credenciales ajenas al entorno local, Resend o una conexión SMTP autenticada y un remitente verificado. La activación en vivo requiere `POLITEST_LIVE=yes` y claves de producción. Revisa previamente identidad del titular, impuestos, privacidad, conservación, consentimiento y condiciones de contratación.
+El acceso Plus se asigna en Alumnos. El precio previsto es de 3,99 € al mes. Los endpoints de cobro, portal, eventos y conciliación están deshabilitados aunque existan claves de una instalación anterior. El formulario de interés recoge solicitudes con consentimiento. No se crea una suscripción.
+
+En producción configura el dominio HTTPS, correo y Cloudinary. Usa `npm run check:launch` con el entorno que quieras comprobar. El comando no envía correos, no sube archivos y no modifica registros. Comprueba la entrega en un buzón controlado y una subida de prueba por separado. Confirma que el aviso legal contiene los datos del titular correcto antes de la apertura.
+
+## Marketing
+
+El calendario de trabajo se conserva en MongoDB. Los registros de producción y de pruebas usan colecciones distintas. Los cambios en las piezas se guardan como borradores. Las descargas de PNG y MP4 se realizan en el servidor con las fuentes del proyecto. La integración con Instagram no está configurada. Revisa las piezas y publícalas manualmente.
+
+La tarea diaria usa `GET /api/marketing/daily` con `Authorization: Bearer` y el valor de `CRON_SECRET`. Vercel la programa a las 07:15 UTC. La fecha de trabajo se calcula en Madrid. Las tareas requieren entorno de producción y activación en Marketing. El calendario propone un tema y una pieza por día. Si se repite el disparo se conserva la primera ejecución. Revisa los estados de error antes de reanudar la tarea.
+
+Los borradores opcionales con IA son manuales. Para solicitarlos se requiere una clave específica en `POLITEST_MARKETING_OPENAI_KEY` y presupuesto disponible. La reserva de cada petición es de dos céntimos de dólar. Las solicitudes sin respuesta conservan la reserva. Si el coste calculado la supera, se pausa el servicio. Comprueba la tarifa del proveedor antes de habilitarlo y limita el gasto también en la cuenta del proveedor.
+
+Los recordatorios están desactivados. Para habilitarlos se necesitan `POLITEST_REMINDERS=enabled`, el servicio de correo, las tareas habilitadas y la plantilla aprobada. El correo se limita a cuentas de alumno activas y verificadas que han dado su consentimiento. La retirada del consentimiento invalida los enlaces anteriores. Ninguna de estas opciones activa pagos ni publica en redes.
+
+Se requiere permiso opcional adicional para atribuir visitas, sesiones, altas y solicitudes de Plus. Los eventos caducan a los 90 días. Las solicitudes de contacto y los registros de campaña no incluyen las respuestas de los tests. El archivo editorial contiene las plantillas y las piezas editadas. Se restauran como borradores para una nueva revisión. Conserva las copias de Atlas por separado para recuperar el historial, los contactos y las preferencias privadas.
 
 ## Incidencias
 

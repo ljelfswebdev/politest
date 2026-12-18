@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/components/Campaign";
 import Link from "@/components/SiteLink";
 import { useState, useRef, useCallback } from "react";
 import Modal from "./ui/Modal";
@@ -132,6 +133,7 @@ export default function PublicForm({ form, revision, preview = false }) {
     try {
       token.current ??= crypto.randomUUID();
       await request("forms", { id: token.current, form: form.id, revision, values, website });
+      if (form.id === "plus") track("plus");
       token.current = null;
       set({});
       show(true);

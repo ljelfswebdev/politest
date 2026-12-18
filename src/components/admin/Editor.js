@@ -253,7 +253,13 @@ function Questions({ pack, change, bank = "questions", imageReady, onBusy }) {
         )}
       </div>
       {pack[bank].map((q, i) => {
-        if ((filter && q.stage !== filter) || !q.prompt.toLowerCase().includes(query.toLowerCase()))
+        if (
+          (filter && q.stage !== filter) ||
+          ![q.prompt, q.id, q.objective, q.group, q.type, q.anchor]
+            .join(" ")
+            .toLowerCase()
+            .includes(query.trim().toLowerCase())
+        )
           return null;
         const save = (x) =>
           change({

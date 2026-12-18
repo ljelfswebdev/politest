@@ -1,5 +1,5 @@
 const reserved = new Set(
-  "api blog examenes-guardia-civil-pdf contacto formularios cms-internal login registro recuperar restablecer verificar gramatica practicar como-practicar simulacros intentos resultados diagnostico precios certificados requisitos mi-cuenta ayuda preguntas-frecuentes privacidad cookies aviso-legal condiciones estilos".split(
+  "api baja calculadora vocabulario blog examenes-guardia-civil-pdf contacto formularios cms-internal login registro recuperar restablecer verificar gramatica practicar como-practicar simulacros intentos resultados diagnostico precios certificados requisitos mi-cuenta ayuda preguntas-frecuentes privacidad cookies aviso-legal condiciones estilos".split(
     " ",
   ),
 );

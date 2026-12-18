@@ -1,3 +1,4 @@
+import { validateStudio } from "./quality.js";
 import { validateExam, validateSiteExam } from "./exam.js";
 import { structure, validateRecipients, ensure } from "./structure.js";
 import { cache } from "react";
@@ -49,6 +50,7 @@ function checked(original, input, path, key) {
     ensure(typeof input === "string" && input.length <= 3000 && !/[<>]/.test(input), path);
     const value = input.trim();
     ensure(value || optional.has(key), path);
+    if (key === "monthlyPrice") ensure(/^[1-9]\d{0,2},\d{2} €$/.test(value), path);
     if (key === "source") ensure(/^https:\/\/[a-z0-9.-]+\//i.test(value), path);
     if (key === "link" || key.endsWith("Link")) {
       const next = (key === "primaryLink" || key === "secondaryLink") && value === "{siguiente}";
@@ -125,6 +127,7 @@ export async function saveSite(user, { version, changes }) {
   if (!site || site.v !== version) conflict();
   ensure(changes && typeof changes === "object" && Object.keys(changes).length > 0, "changes");
   for (const [section, input] of Object.entries(changes)) {
+    if (section === "campaign") throw new RequestError("Usa el panel de marketing.", 422);
     if (section === "exam") {
       site.fields.exam = validateExam(input);
       continue;
@@ -154,6 +157,16 @@ export async function saveSite(user, { version, changes }) {
     else site.fields[section] = value;
   }
   validateSiteExam(site);
+  validateStudio(site);
+  if (
+    site.fields.studio &&
+    Object.keys(changes).some((key) =>
+      ["diagnostic", "diagnostics", "demos", "reinforcement"].includes(key),
+    )
+  ) {
+    const { checkLiveQuestions, catalogue } = await import("./catalogue.js");
+    await checkLiveQuestions(await catalogue(), site);
+  }
   if (site.fields.menus) {
     delete site.fields.general.nav;
     delete site.fields.general.footerLinks;

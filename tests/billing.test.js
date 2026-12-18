@@ -10,7 +10,7 @@ const price = {
   id: "price_test",
   product: "prod_test",
   currency: "eur",
-  unit_amount: 299,
+  unit_amount: 399,
   active: true,
   livemode: false,
   recurring: { interval: "month", interval_count: 1 },
@@ -28,13 +28,13 @@ const invoice = {
   customer: "cus",
   status: "paid",
   livemode: false,
-  amount_paid: 299,
+  amount_paid: 399,
   currency: "eur",
   parent: { subscription_details: { subscription: "sub" } },
   lines: {
     data: [
       {
-        amount: 299,
+        amount: 399,
         parent: { subscription_item_details: { subscription_item: "item", proration: false } },
         pricing: { price_details: { price: "price_test" } },
         period: { end: now + 86400 },

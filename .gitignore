@@ -20,6 +20,8 @@ yarn-error.log*
 
 # Private editorial exports contain answer keys
 Politest-Catalogue*.json
+Politest-Launch*.json
+Politest-Guardia-Civil*.json
 grammar-bank*.json
 
 # Private MongoDB backups

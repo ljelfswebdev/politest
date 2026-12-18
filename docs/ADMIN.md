@@ -34,6 +34,20 @@ En **Students / Alumnos** busca el correo del alumno. Selecciona **Plus · Full 
 
 El rol de administrador permite editar y previsualizar los temas en **Lessons → Preview**. En las páginas de alumnos se comprueba el plan. Prueba un cambio con el panel y la cuenta de alumno en dos perfiles de navegador distintos. Publica el cambio con **Save access** y recarga la lección en la ventana del alumno. La sesión sigue activa. Las cuentas locales con correo de ejemplo bajo `@example.test` se quedan sin verificar y no reciben correos en desarrollo.
 
+## Preparar la práctica
+
+En Páginas puedes cambiar las tarjetas, su nivel de acceso, las variantes de diagnóstico, los textos del plan de estudio, las plantillas verificadas y el refuerzo gratuito. Mantén los identificadores de tarjeta y pregunta para conservar los vínculos con los apuntes. Antes de publicar una clave, coteja las dos series de 21 respuestas con la plantilla enlazada. Si hay anulaciones hay que adaptar el cálculo antes de activar esa sesión.
+
+En Preguntas se puede buscar por identificador, texto, objetivo, grupo, tipo o referencia de lección. El control de importación comprueba los enunciados del curso, las opciones y sus explicaciones. El revisor vuelve a comprobarlos al publicar. En Avisos, registra el motivo de la decisión. Puedes mantener el aviso pendiente, confirmar el original o indicar que ya se ha publicado la corrección.
+
+## Marketing
+
+En el calendario, filtra por canal o estado y elige una pieza. Guarda los cambios para regenerar la vista previa. Una edición devuelve el material a revisión. Para las preguntas de cuatro opciones, la respuesta debe coincidir exactamente con una de las cuatro. Añade la fuente de las afirmaciones sobre convocatoria, puntuación y reserva. La aprobación de un artículo permite crear un borrador en Blog.
+
+Los carruseles se descargan como dos PNG numerados. Los vídeos se descargan como MP4. El panel permite marcar manualmente una publicación ya realizada. No hay conexión con Instagram.
+
+Las cinco plantillas de correo cubren bienvenida, diagnóstico, primer simulacro, resumen semanal y vuelta al estudio. La prueba solo se dirige al administrador que la solicita. La activación de los recordatorios requiere configuración independiente y el consentimiento del alumno. Los datos de colaboraciones se administran por dominio en un registro separado. Consulta los controles en [Operaciones](OPERACIONES.md).
+
 ## Blog
 
 En `/admin/blog` crea o edita un artículo. Revisa el título, la URL, el extracto, el cuerpo, la categoría, el examen y la ilustración o portada. Guarda el borrador, publica al instante o programa la salida con fecha y hora de Madrid. Antes de la hora elegida el artículo queda fuera del listado, su URL pública y el mapa del sitio. Archivar lo retira del sitio.

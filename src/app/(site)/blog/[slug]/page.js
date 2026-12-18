@@ -1,3 +1,4 @@
+import StructuredData from "@/components/StructuredData";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { Section, Back, Action } from "@/components/ui/Shared";
@@ -43,6 +44,18 @@ export default async function Post({ params, searchParams }) {
     .slice(0, 3);
   return (
     <>
+      <StructuredData
+        type="BlogPosting"
+        path={"/blog/" + post._id}
+        name={post.title}
+        description={post.excerpt}
+        details={{
+          headline: post.title,
+          author: { "@type": "Organization", name: post.author },
+          datePublished: new Date(post.releaseAt).toISOString(),
+          ...(post.cover ? { image: post.cover.url } : {}),
+        }}
+      />
       <Section background="white" spacing="small">
         <div className="mx-auto w-full max-w-[840px]">
           <Back href={"/blog" + (back.size ? "?" + back + "#articulos" : "")}>Volver al blog</Back>

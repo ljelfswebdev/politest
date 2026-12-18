@@ -4,7 +4,7 @@ Aplicación independiente para entrenar la prueba de inglés de acceso a la Esca
 
 ## Arranque
 
-Usa Node 22.13 o posterior de la rama 22 para cubrir también el motor de ESLint. El mínimo de la aplicación es Node 22.12. El proyecto utiliza JavaScript, Next 16 App Router, React 19, Tailwind 4 y Mongoose.
+Usa Node 22.13 o posterior. La versión de referencia está en `.nvmrc`. Si tu terminal arranca en Node 18 y ya tienes esa versión de Node 22 en nvm, los scripts de Politest la seleccionan solo para el proceso del proyecto. El proyecto utiliza JavaScript, Next 16 App Router, React 19, Tailwind 4 y Mongoose.
 
 1. Ejecuta `npm ci` desde una red con acceso al registro npm. En una copia nueva, parte de `.env.example` y crea `.env.local`. Conserva un archivo local existente.
 2. Configura `MONGODB_URI`, `POLITEST_DATABASE=politest`, `NEXT_PUBLIC_SITE_URL=http://localhost:3000` y un `AUTH_SECRET` aleatorio de al menos 32 caracteres. Para generar uno usa `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`. No incluyas secretos en Git.
@@ -14,16 +14,18 @@ Usa Node 22.13 o posterior de la rama 22 para cubrir también el motor de ESLint
 
 ## Publicación de la edición Guardia Civil
 
-Conserva el JSON privado fuera del repositorio. Contiene las soluciones. El despliegue del código no importa contenido ni inicia las migraciones. Para una instalación vacía usa el procedimiento de restauración. Para actualizar la instalación del 14 de diciembre, el comando de administración verifica la huella de origen antes de publicar la edición.
+Conserva el JSON privado fuera del repositorio. Contiene las soluciones. El despliegue del código no importa contenido ni inicia las migraciones. Para una instalación vacía usa el procedimiento de restauración. Para actualizar la edición de Guardia Civil del 15 de diciembre, el comando de administración verifica la huella de origen antes de publicar la edición.
 
 ```sh
-export POLITEST_TEST_SNAPSHOT=/ruta/privada/Politest-Guardia-Civil.json
+export POLITEST_TEST_SNAPSHOT=/ruta/privada/Politest-Launch.json
 npm run content:validate
 npm run db:publish -- "$POLITEST_TEST_SNAPSHOT"
 npm run db:publish -- "$POLITEST_TEST_SNAPSHOT" --apply
 ```
 
-La primera ejecución de `db:publish` solo consulta MongoDB. Con `--apply` usa una transacción y requiere un clúster con soporte de transacciones. Conserva las revisiones anteriores, archiva los artículos retirados, guarda las referencias de la edición anterior en auditoría y no toca usuarios, intentos, cobros, formularios ni destinatarios. Si se detectan cambios editoriales desde la copia de origen, la publicación se interrumpe sin sustituirlos. Revisa las diferencias antes de preparar otra edición. El catálogo completo no se carga en el importador de lecciones.
+El primer comando de publicación solo lee el estado de Atlas. Usa la línea con `--apply` cuando estés listo para que el contenido cambie en la base seleccionada. Necesita transacciones. La actualización esperaba 91 registros de partida, deja 131 y añade ocho artículos. Mantiene las revisiones anteriores y las referencias previas en auditoría. Conserva los usuarios, los intentos y los destinatarios. Añade los formularios de aviso de Plus y privacidad. Si la huella editorial ha cambiado, obtén una copia actualizada y compara los cambios antes de preparar una edición nueva.
+
+Las tarjetas, el plan, los diagnósticos adicionales y el calendario de marketing se activan con la edición de lanzamiento. No se incluye ningún JSON editorial en el código. Los cambios de contenido se aplican desde el panel después de publicar. Consulta [las instrucciones del equipo](docs/ADMIN.md).
 
 ## Administración
 
@@ -38,6 +40,7 @@ Entra por `/admin` o `/admin/login` con correo y contraseña. Si cambias `ADMIN_
 | [Forms](http://localhost:3000/admin/formularios) | Campos, orden, destinatario privado por formulario, consentimiento y mensaje de confirmación |
 | [Submissions](http://localhost:3000/admin/envios) | Consultas recibidas, estado de lectura y reintento de avisos fallidos |
 | [Students](http://localhost:3000/admin/alumnos) | Acceso manual a Plus o al plan gratuito y vuelta al modo automático |
+| Marketing | Calendario, piezas para descargar, correos, colaboraciones y métricas con consentimiento |
 | [Lessons](http://localhost:3000/admin/temario) | Explicaciones, bloques, contenidos bilingües, preguntas y banco de práctica |
 | [Mock exams](http://localhost:3000/admin/simulacros) y [Exams](http://localhost:3000/admin/certificados) | Simulacros, reserva, motivos de las respuestas y formato del examen |
 | [Blog](http://localhost:3000/admin/blog) | Artículos, portadas y fechas de publicación en hora de Madrid |
@@ -53,7 +56,9 @@ Conserva el JSON fuera del proyecto. Contiene las soluciones. No incluye las cue
 | Correo | Resend usa `RESEND_API_KEY` y `RESEND_FROM_EMAIL`. Utiliza un remitente verificado. Si faltan, se admite Nodemailer con `SMTP_URL` y `SMTP_FROM`. En **Forms → Notification email** elige un buzón privado por formulario y publica los cambios. Si aún no se ha configurado, se usa `FORM_NOTIFICATION_EMAIL` y, en su defecto, `CONTACT_RECIPIENT_EMAIL`. Solo configura `SUPPORT_EMAIL` si quieres publicar una dirección de contacto. La demostración y la verificación automática no envían mensajes. |
 | Imágenes | Se incluyen la portada y la secuencia ilustrada en WebP. En Portada y en Blog se pueden subir imágenes a `politest/portada` con las credenciales de Cloudinary. El preset es opcional. No utilices esta función para audio privado ni para contenido restringido. |
 | Previsualización | `SITE_ACCESS_REQUIRED=1` y `SITE_ACCESS_SHA256` con el SHA-256 hexadecimal de usuario, dos puntos y contraseña. La vista previa de Vercel requiere ese control. El webhook lleva su propia firma y la tarea de conciliación exige un token. |
-| Suscripciones | Consulta [configuración y recuperación](docs/OPERACIONES.md). Mantén `POLITEST_LIVE=no` durante las pruebas. |
+| Planes | Gratis y Plus por 3,99 € al mes. El precio es informativo y el acceso se asigna en Alumnos. Cobros desactivados. |
+
+Para desarrollo conserva la dirección local. En producción configura `NEXT_PUBLIC_SITE_URL` con el origen HTTPS público. Si falta o sigue apuntando a localhost, el servidor de Vercel utiliza `VERCEL_PROJECT_PRODUCTION_URL`. En las vistas previas utiliza `VERCEL_URL` para generar enlaces del propio despliegue. Comprueba las [variables de sistema de Vercel](https://vercel.com/docs/environment-variables/system-environment-variables).
 
 ## Comprobaciones
 
@@ -62,7 +67,7 @@ Por defecto, la integración continua utiliza datos sintéticos sin conectar con
 - `npm run verify` ejecuta lint, formato, comprobación de JavaScript con JSDoc, validación del banco, pruebas con cobertura y compilación de producción.
 - `npm run verify:integration` también recorre las rutas compiladas con almacenamiento aislado y solicitudes HTTP en memoria.
 - `npm run qa:visual` crea `reports/Politest-QA.html` a partir de la compilación actual. Incluye estados de invitado, alumno gratuito, Plus, cancelación y administración. Las vistas son estáticas y los controles se prueban en la aplicación.
-- `npm run check:launch` muestra qué falta antes de una apertura comercial. Quedan pendientes la revisión editorial y la legal.
+- `npm run check:launch` valida la edición publicada y la configuración de producción en modo de solo lectura. No prueba entregas ni subidas externas.
 - `npm run build` y `npm start` ejecutan la versión compilada.
 
 Para el mapa de rutas, los datos y las pruebas consulta [Operaciones](docs/OPERACIONES.md) y [QA](docs/QA.md).

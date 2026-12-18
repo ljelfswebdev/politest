@@ -273,6 +273,49 @@ try {
     (await visit("/api/attempts", { mode: "lesson", topic: "g04", stage: "easy" })).status,
     403,
   );
+  const studio = snapshot.fields.studio;
+  if (studio) {
+    for (const path of [
+      "/vocabulario",
+      "/calculadora",
+      "/baja",
+      "/formularios/plus",
+      "/formularios/privacidad",
+      ...[...new Set(exam.sessions.map((s) => s.year))].map(
+        (year) => "/examenes-guardia-civil-pdf/" + year,
+      ),
+    ]) {
+      const view = await visit(path);
+      assert.equal(view.status, 200, path);
+      for (const d of snapshot.fields.vocabulary.filter((d) => d.access === "plus"))
+        assert.ok(!view.body.includes(d.cards[0].id), path);
+      for (const k of snapshot.fields.answerKeys) assert.ok(!view.body.includes(k.modelA), path);
+      assert.ok(!view.body.includes(snapshot.fields.campaign[0].altText));
+    }
+    assert.ok((await visit("/precios")).body.includes("3,99"));
+    const key = snapshot.fields.answerKeys[0];
+    const result = await api("exam/mark", {
+      keyPdf: key.keyPdf,
+      model: "A",
+      answers: key.modelA.split(""),
+    });
+    assert.equal(result.net, 20);
+    assert.equal(
+      (await visit("/api/exam/mark", { keyPdf: "bad", model: "A", answers: [] })).status,
+      422,
+    );
+    assert.equal((await visit("/api/admin/marketing/dia-01")).status, 403);
+    assert.equal((await visit("/api/marketing/daily")).status, 403);
+    const event = { event: "visit", source: "instagram", campaign: "dia-01", token: randomUUID() };
+    assert.equal((await api("marketing/event", event)).recorded, false);
+    jar.set("politest_consent", "allow");
+    assert.equal((await api("marketing/event", event)).recorded, false);
+    jar.set("politest_campaign", "allow");
+    assert.equal((await api("marketing/event", event)).recorded, true);
+    assert.equal((await api("marketing/event", event)).recorded, false);
+    jar.delete("politest_consent");
+    jar.delete("politest_campaign");
+  }
   const form = snapshot.fields.forms.items.find((f) => f.id === snapshot.fields.forms.contact);
   const inquiry = {
     id: randomUUID(),
@@ -383,6 +426,66 @@ try {
   }
   await checkHeader();
   const db = globalThis.__politestTestAdapter;
+  if (studio) {
+    const unlocked = snapshot.fields.vocabulary.find((d) => d.access === "free").cards[0];
+    const locked = snapshot.fields.vocabulary.find((d) => d.access === "plus").cards[0];
+    assert.equal(
+      (await api("progress/study", { action: "word", id: unlocked.id, state: "known" })).word,
+      "known",
+    );
+    assert.equal(
+      (await visit("/api/progress/study", { action: "word", id: locked.id, state: "known" }))
+        .status,
+      422,
+    );
+    assert.equal(
+      (await visit("/api/admin/marketing", { action: "toggle", enabled: true })).status,
+      403,
+    );
+    const topic = Object.values(snapshot.items).find(
+      (i) => i.live?.level === "Examen" && i.live.access === "free",
+    ).live.id;
+    const mixed = { mode: "mixed", topic, count: 5, filter: "unseen", difficulty: "medium" };
+    const one = await api("attempts", mixed),
+      two = await api("attempts", mixed);
+    assert.equal(new Set([...one.questions, ...two.questions].map((q) => q.id)).size, 10);
+    assert.equal(one.questions.length, 5);
+    assert.equal((await visit("/api/attempts", { ...mixed, count: 30 })).status, 422);
+    const portable = await api("attempts", { mode: "offline", topic });
+    assert.equal(portable.questions.length, 10);
+    assert.ok(
+      portable.questions.every(
+        (q) => !q.answer && !q.feedback && q.options.every((o) => !o.reason),
+      ),
+    );
+    const sheet = {
+      id: portable.id,
+      version: portable.v,
+      answers: portable.questions.map((q) => q.options[0].id),
+    };
+    assert.equal((await visit("/api/progress/offline", { ...sheet, answers: ["no"] })).status, 422);
+    assert.equal((await api("progress/offline", sheet)).id, portable.id);
+    assert.equal((await api("progress/offline", sheet)).id, portable.id);
+    const note = {
+      action: "note",
+      attempt: portable.id,
+      question: portable.questions[0].id,
+      text: "Personal test note",
+    };
+    await api("progress/study", note);
+    assert.match((await visit("/mi-cuenta/guardados")).body, /Personal test note/);
+    assert.equal(
+      (await api("attempts", { mode: "saved", count: 5 })).questions[0].id,
+      note.question,
+    );
+    await api("progress/study", { action: "remove", question: note.question });
+    await api("progress/study", { action: "minutes", minutes: 20 });
+    await api("progress/study", { action: "consent", allow: true });
+    assert.equal((await api("progress?export=1", undefined, "GET")).minutes, 20);
+    const diagnostic2 = await api("attempts", { mode: "diagnostic" });
+    assert.equal(diagnostic2.questions[0].id, snapshot.fields.diagnostics[0][0].id);
+    assert.equal((await visit("/resultados/" + portable.id)).status, 200);
+  }
   const panel = await visit("/mi-cuenta");
   assert.match(panel.body, /Tu semana/);
   assert.match(panel.body, /Ajustar duración/);
@@ -510,6 +613,41 @@ try {
     for (const [name, value] of cookies) jar.set(name, value);
   };
   switchSession(staffJar);
+  if (studio) {
+    for (const p of [
+      "marketing",
+      "paginas/estudio",
+      "paginas/vocabulario",
+      "paginas/plantillas",
+      "paginas/tests",
+    ])
+      assert.equal((await visit("/admin/" + p)).status, 200);
+    const card = snapshot.fields.campaign[0];
+    const art = await visit("/api/admin/marketing/" + card.id + "?preview=1");
+    assert.equal(art.status, 200);
+    assert.equal(art.body.slice(1, 4), "PNG");
+    const first = await api("admin/marketing", { action: "approve", id: card.id, version: 0 });
+    const changed = await api("admin/marketing", {
+      ...card,
+      title: "Nuevo título",
+      action: "save",
+      version: first.v,
+    });
+    assert.equal(
+      (await visit("/api/admin/marketing", { action: "posted", id: card.id, version: changed.v }))
+        .status,
+      409,
+    );
+    assert.equal(
+      (await visit("/api/admin/marketing", { action: "approve", id: card.id, version: first.v }))
+        .status,
+      409,
+    );
+    const reel = snapshot.fields.campaign.find((x) => x.design === "reel");
+    const video = await visit("/api/admin/marketing/" + reel.id + "?format=mp4");
+    assert.equal(video.status, 200);
+    assert.equal(video.body.slice(4, 8), "ftyp");
+  }
   const signedIn = await visit("/admin/login");
   assert.ok([200, 307].includes(signedIn.status));
   assert.equal(signedIn.location, "/admin");
@@ -588,11 +726,12 @@ try {
   assert.match(benefit.body, /Plus de cortesía/);
   assert.doesNotMatch(
     benefit.body,
-    /Periodo pagado|Acceso hasta el|2,99|tierChange|billing\/checkout/,
+    /Periodo pagado|Acceso hasta el|3,99|tierChange|billing\/checkout/,
   );
   assert.match((await visit("/precios")).body, /Ver mi acceso/);
   assert.match((await visit("/practicar")).body, /Solo temas Plus/);
   const extra = { mode: "paper", slug: restricted.slug };
+  const timedPlus = studio ? await api("attempts", { ...extra, timed: true, minutes: 15 }) : null;
   const began = await api("attempts", extra);
   assert.ok(began.questions.length);
   switchSession(staffJar);
@@ -604,6 +743,7 @@ try {
   switchSession(studentJar);
   assert.equal((await visit("/api/attempts", extra)).status, 403);
   assert.equal((await visit("/api/attempts/" + began.id)).status, 403);
+  if (timedPlus) assert.equal((await visit("/api/attempts/" + timedPlus.id)).status, 403);
   switchSession(staffJar);
   const paidStudent = await db.save(
     "users",
@@ -618,7 +758,7 @@ try {
   await checkPlusTopic(false);
   const limitedBilling = await visit("/mi-cuenta/suscripcion");
   assert.match(limitedBilling.body, /Acceso gratuito asignado/);
-  assert.match(limitedBilling.body, /Reactivar y ver facturas/);
+  assert.doesNotMatch(limitedBilling.body, /Reactivar y ver facturas|billing\/portal/);
   switchSession(staffJar);
   await api("admin/tier", { id: student._id, tier: "auto", version: limited.version });
   state = "Equipo";
@@ -678,6 +818,11 @@ try {
   assert.equal(backup.revisions.length, snapshot.revisions.length);
   assert.deepEqual(backup.fields, snapshot.fields);
   assert.equal(backup.users, undefined);
+  if (studio) {
+    assert.equal(backup.campaigns.length, 1);
+    assert.equal(backup.campaigns[0].history, undefined);
+    assert.equal(backup.campaigns[0].title, "Nuevo título");
+  }
   const { version } = await api("admin/site", {
     version: 1,
     changes: {
@@ -701,6 +846,10 @@ try {
       for (const path of [
         "/",
         "/examenes-guardia-civil-pdf",
+        "/examenes-guardia-civil-pdf/2026",
+        "/calculadora",
+        "/vocabulario",
+        "/practicar",
         "/simulacros",
         "/simulacros/" + paper.slug,
         "/gramatica/question-tags",

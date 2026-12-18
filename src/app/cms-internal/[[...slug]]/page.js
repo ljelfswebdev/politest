@@ -1,3 +1,5 @@
+import Marketing from "@/components/admin/Marketing";
+import { dashboard } from "@/lib/marketing/service";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import Blog from "@/components/admin/Blog";
 import { cookies } from "next/headers";
@@ -300,7 +302,7 @@ async function People({ tr, user, query, base, lang }) {
     </>
   );
 }
-async function Reports({ tr, user }) {
+async function Reports({ tr, user, lang }) {
   const items = await store().list("reports", { status: "pending" });
   return items.length ? (
     items.map((q) => (
@@ -315,13 +317,41 @@ async function Reports({ tr, user }) {
         <p className="text-sm text-muted">
           {tr("Versión")} · {q.revision?.slice(0, 8)}
         </p>
-        {can(user, "support") && (
+        {q.review?.map((r) => (
+          <p className="text-sm" key={r.at}>
+            {new Date(r.at).toLocaleDateString("es-ES")} · {r.comment}
+          </p>
+        ))}
+        {(can(user, "support") || can(user, "review")) && (
           <Form
             path="admin/resolve"
-            label={tr("Marcar como resuelto")}
+            label={lang === "en" ? "Record decision" : "Guardar decisión"}
             reload
             data={{ id: q._id }}
-          />
+          >
+            <SelectField
+              name="decision"
+              defaultValue="held"
+              label={lang === "en" ? "Decision" : "Decisión"}
+              choices={
+                lang === "en"
+                  ? {
+                      held: "Keep under review",
+                      confirmed: "Original is correct",
+                      fixed: "Correction published",
+                    }
+                  : {
+                      held: "Mantener en revisión",
+                      confirmed: "Original correcto",
+                      fixed: "Corrección publicada",
+                    }
+              }
+            />
+            <label className="field">
+              {lang === "en" ? "Reason" : "Motivo"}
+              <textarea required name="comment" maxLength={800} />
+            </label>
+          </Form>
         )}
       </div>
     ))
@@ -380,6 +410,20 @@ async function Screen({ params, searchParams, lang }) {
         title={section === "paginas" && id ? pageTitle(id, lang) : null}
       >
         <Pages {...{ base, lang, section, id, query }} />
+      </AdminChrome>
+    );
+  }
+  if (section === "marketing") {
+    if (id) notFound();
+    return (
+      <AdminChrome
+        lang={lang}
+        base={base}
+        section={section}
+        user={{ role: user.role }}
+        title="Marketing"
+      >
+        <Marketing lang={lang} data={await dashboard(user)} />
       </AdminChrome>
     );
   }
@@ -486,7 +530,7 @@ async function Screen({ params, searchParams, lang }) {
           </div>
         </>
       )}
-      {section === "informes" && <Reports tr={tr} user={user} />}
+      {section === "informes" && <Reports lang={lang} tr={tr} user={user} />}
       {section === "alumnos" && (
         <People tr={tr} user={user} query={query} base={base} lang={lang} />
       )}

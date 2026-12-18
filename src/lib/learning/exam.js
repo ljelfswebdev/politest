@@ -25,3 +25,20 @@ export function scoredQuestions(questions, annulled = 0) {
     throw new RangeError("Revisa la pregunta anulada.");
   return questions.filter((_, i) => i !== (annulled ? annulled - 1 : scoredCount));
 }
+
+// These keys refer exclusively to publicly released papers with no annulled items.
+export function markSheet(key, answers) {
+  if (
+    typeof key !== "string" ||
+    !/^[ABCD]{21}$/.test(key) ||
+    !Array.isArray(answers) ||
+    answers.length !== key.length ||
+    !answers.every((a) => typeof a === "string" && /^[ABCD]?$/.test(a))
+  )
+    return null;
+  const counted = scoredQuestions(answers);
+  const correct = counted.filter((a, i) => a === key[i]).length;
+  const blank = counted.filter((a) => !a).length;
+  const incorrect = scoredCount - correct - blank;
+  return { key, total: scoredCount, correct, incorrect, blank, ...examScore(correct, incorrect) };
+}

@@ -31,14 +31,14 @@ body:has(.site-header) {
     transition: none;
   }
 }
-@media (64rem <= width < 70rem) {
+@media (72rem <= width < 77rem) {
   .site-bar > nav {
     font-size: 0.92rem;
     gap: 0.675rem;
   }
 }
 /* The trigger and the native dialog share the same bar geometry. */
-@media (width < 64rem) {
+@media (width < 72rem) {
   html:has(.site-header) {
     --site-bar-height: calc(4.25rem + env(safe-area-inset-top));
   }

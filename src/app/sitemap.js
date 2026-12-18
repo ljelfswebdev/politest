@@ -8,6 +8,15 @@ export default async function sitemap() {
   return [
     "",
     "/blog",
+    ...(settings.studio
+      ? [
+          "/vocabulario",
+          "/calculadora",
+          ...[...new Set(settings.exam.sessions.map((s) => s.year))].map(
+            (year) => examPath + "/" + year,
+          ),
+        ]
+      : []),
     ...(await publicPosts(requestTime())).map((post) => "/blog/" + post._id),
     "/requisitos",
     "/gramatica",

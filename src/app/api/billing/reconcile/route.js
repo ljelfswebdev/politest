@@ -1,8 +1,10 @@
+import { paymentsEnabled } from "@/lib/billing/stripe";
 import { json } from "@/lib/api";
 import { constantMatch } from "@/lib/auth";
 import { dbConnect } from "@/lib/db";
 import { stripeClient, reconcile } from "@/lib/billing/stripe";
 export async function POST(req) {
+  if (!paymentsEnabled) return json({ ok: false }, 404);
   if (
     !process.env.CRON_SECRET ||
     !constantMatch(req.headers.get("authorization"), "Bearer " + process.env.CRON_SECRET)

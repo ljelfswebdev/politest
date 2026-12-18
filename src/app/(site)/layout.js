@@ -1,3 +1,4 @@
+import Campaign from "@/components/Campaign";
 import CookiePreferences from "@/components/CookiePreferences";
 import { publicMenus } from "@/lib/admin/structure";
 import { siteFields } from "@/lib/admin/site";
@@ -7,11 +8,15 @@ import Link, { NavigationProvider } from "@/components/SiteLink";
 import { Brand } from "@/components/ui/Shared";
 import { session } from "@/lib/auth";
 export default async function Site({ children }) {
-  const [{ user }, { general, menus, cookieBanner }] = await Promise.all([session(), siteFields()]);
+  const [{ user }, { general, menus, cookieBanner, studio }] = await Promise.all([
+    session(),
+    siteFields(),
+  ]);
   const { header, mobile, footer } = publicMenus(general, menus);
   return (
     <TimerProvider>
       <NavigationProvider>
+        <Campaign />
         <div className="site-frame flex flex-col">
           <Header signedIn={!!user} nav={header} mobileLinks={mobile} />
           <main id="contenido" className="grow">
@@ -35,7 +40,9 @@ export default async function Site({ children }) {
                 </div>
                 <div className="flex flex-wrap justify-between gap-4 border-t border-white/20 pt-7 text-sm text-cloud">
                   <p>{general.footer}</p>
-                  {cookieBanner && <CookiePreferences copy={cookieBanner} />}
+                  {cookieBanner && (
+                    <CookiePreferences copy={cookieBanner} measurement={studio?.measurement} />
+                  )}
                 </div>
               </div>
             </div>

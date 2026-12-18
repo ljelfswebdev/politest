@@ -1,3 +1,4 @@
+import StructuredData from "@/components/StructuredData";
 import Link from "@/components/SiteLink";
 import HomeBanner from "@/components/HomeBanner";
 import { Section, Action, Label, IconTile } from "@/components/ui/Shared";
@@ -7,6 +8,10 @@ import HomeExample from "@/components/HomeExample";
 import { formats } from "@/lib/learning/exercises";
 import { publicCatalogue, session, studyHistory } from "@/lib/auth";
 
+import { Daily } from "@/components/account/StudyActions";
+import { dailyPlan } from "@/lib/learning/study";
+import { requestTime } from "@/lib/clock";
+import { permitted } from "@/lib/billing/access";
 import { nextTask } from "@/lib/learning/plan";
 export async function generateMetadata() {
   const { general, guest } = (await publicCatalogue()).settings;
@@ -29,11 +34,23 @@ export default async function Home() {
   ]);
   const { profiles, settings } = data;
   const next = nextTask(history, data.lessons, user, data.settings);
+  const nextPaper =
+    user &&
+    settings.studio &&
+    data.papers.find(
+      (p) => permitted(p, user) && !history.some((a) => a.mode === "paper" && a.source === p.id),
+    );
   const h = settings.homepage;
   const demos = settings.demos.slice(0, 3);
   const sample = demos[2];
   return (
     <>
+      <StructuredData
+        type="WebSite"
+        path="/"
+        name="Politest"
+        description={settings.general.description}
+      />
       <HomeBanner
         banner={user ? settings.member : settings.guest}
         member={!!user}
@@ -41,6 +58,21 @@ export default async function Home() {
         next={next}
         resume={!user && history.some((a) => !a.submitted)}
       />
+      {user && settings.studio && (
+        <Section spacing="small" layout="grid gap-4">
+          <Daily
+            copy={settings.studio}
+            plan={dailyPlan(history, data.lessons, user, requestTime())}
+            initial={user.studyMinutes || 15}
+            beginner={!history.some((a) => a.submitted)}
+          />
+          {nextPaper && (
+            <Link className="text-link justify-self-start" href={"/simulacros/" + nextPaper.slug}>
+              {settings.studio.nextPaper} · {nextPaper.title}
+            </Link>
+          )}
+        </Section>
+      )}
       {h.showFeatures && (
         <Section
           background="white"

@@ -1,3 +1,4 @@
+import { siteOrigin } from "./site-origin.js";
 import { mail, mailReady } from "./mail.js";
 import { getAdminPath } from "./admin-path.js";
 import { cookies } from "next/headers.js";
@@ -12,8 +13,7 @@ import { preferences, safeNext } from "./learning/constants.js";
 import { hasBillingActivity } from "./billing/access.js";
 
 export const demo = process.env.NODE_ENV === "development" && process.env.POLITEST_DEMO === "1";
-export const siteUrl = () =>
-  new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").origin;
+export const siteUrl = () => siteOrigin();
 const options = {
   httpOnly: true,
   sameSite: "lax",

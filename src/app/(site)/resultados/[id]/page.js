@@ -1,3 +1,4 @@
+import { PersonalNote } from "@/components/account/StudyActions";
 import { redirect, notFound } from "next/navigation";
 import Link from "@/components/SiteLink";
 import { siteFields } from "@/lib/admin/site";
@@ -21,13 +22,15 @@ export default async function Page({ params, searchParams }) {
     a = await owned(id, owner, user);
   } catch (e) {
     if (e.status === 404) notFound();
+    if (e.status === 403) redirect("/precios");
     throw e;
   }
   if (!a.submitted) redirect("/intentos/" + id);
   const access = permitted(a, user);
   const s = a.score;
   const counted = a.exam ? scoredQuestions(a.questions, a.exam.annulled) : a.questions;
-  const copy = (a.exam || a.cumulative) && (await siteFields()).exam?.player;
+  const { studio, exam, reinforcement = [] } = await siteFields();
+  const copy = (a.exam || a.cumulative) && exam?.player;
   const origin = a.questions.find((q) => q.topicId === a.topic) || a.questions[0];
   const focus = a.mode === "focus" && a.topic && a.format;
   const nextLevel = focus && { easy: "medium", medium: "hard" }[a.stage];
@@ -54,6 +57,17 @@ export default async function Page({ params, searchParams }) {
   ];
   const filter = filters.find((f) => f[0] === review) || filters[0];
   const groups = [...new Set(counted.map((q) => q.group || q.slug))];
+  const priorities = new Map();
+  if (access && studio && ["paper", "diagnostic"].includes(a.mode)) {
+    for (const q of counted) {
+      if (priorities.size === 3) break;
+      if (correction(q, a.answers[q.id]).correct) continue;
+      const link = q.slug
+        ? { link: "/gramatica/" + q.slug + "#" + q.block, title: q.group || q.slug }
+        : reinforcement.find((r) => r.id === q.topicId);
+      if (link) priorities.set(link.link, link);
+    }
+  }
   return (
     <Section layout="mx-auto grid max-w-[970px] gap-6">
       <Head label="Resultados" title={a.title} />
@@ -82,6 +96,10 @@ export default async function Page({ params, searchParams }) {
           <div className="grid gap-2 border-t border-white/20 pt-4">
             <strong className="h4 text-tertiary">{scoreLabel(s, copy)}</strong>
             <p>{copy.formula}</p>
+            <p>
+              {copy.net} · {s.correct} − {s.incorrect}/3 · {s.net >= 8 ? "+" : ""}
+              {(s.net - 8).toLocaleString("es-ES", { maximumFractionDigits: 2 })} respecto al mínimo
+            </p>
             <p>{copy.threshold}</p>
             <p>
               {a.exam.annulled ? copy.substitution.replace("{n}", a.exam.annulled) : copy.noReserve}
@@ -107,6 +125,16 @@ export default async function Page({ params, searchParams }) {
       </div>
       {access ? (
         <>
+          {priorities.size > 0 && (
+            <div className="panel grid gap-3">
+              <h2 className="h4">{studio.review}</h2>
+              {[...priorities.values()].map((row, i) => (
+                <Link key={row.link} href={row.link} className="text-link">
+                  {i + 1}. {row.title}
+                </Link>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap gap-3">
             {a.exam && s.incorrect > 0 && (
               <Action href={"/resultados/" + id + "?ver=fallos#correccion"} variant="gold">
@@ -208,7 +236,7 @@ export default async function Page({ params, searchParams }) {
             if (!filter[2](q)) return null;
             const c = correction(q, a.answers[q.id]);
             return (
-              <article className="panel grid gap-4" key={q.id}>
+              <article className="panel grid gap-4 scroll-mt-28" id={"q-" + q.id} key={q.id}>
                 <Tag tone={c.correct === null ? "grey" : c.correct ? "green" : "red"}>
                   {a.exam && i === a.questions.length - 1 ? copy.reserve : i + 1} ·{" "}
                   {!counted.includes(q) && copy.excluded + " · "}
@@ -220,6 +248,14 @@ export default async function Page({ params, searchParams }) {
                         ? "✕ Incorrecta"
                         : "En blanco"}
                 </Tag>
+                {studio && user && (
+                  <PersonalNote
+                    copy={studio}
+                    initial={user.studyNotes?.find((n) => n.question === q.id)}
+                    question={q.id}
+                    attempt={id}
+                  />
+                )}
                 {q.passage && (
                   <details>
                     <summary>Consultar texto</summary>
@@ -260,7 +296,7 @@ export default async function Page({ params, searchParams }) {
         </>
       ) : (
         <p className="panel">
-          Tu puntuación se conserva. Para revisar las preguntas de Plus, reactiva la suscripción.
+          Tu puntuación se conserva. Para revisar las preguntas de Plus, solicita acceso al equipo.
         </p>
       )}
     </Section>

@@ -6,7 +6,7 @@ export default function robots() {
       userAgent: "*",
       disallow: requiresSiteAccess(process.env)
         ? ["/"]
-        : ["/intentos/", "/resultados/", "/mi-cuenta", "/api/", "/cms-internal"],
+        : ["/intentos/", "/resultados/", "/mi-cuenta", "/api/", "/baja", "/cms-internal"],
     },
     sitemap: siteUrl() + "/sitemap.xml",
   };
