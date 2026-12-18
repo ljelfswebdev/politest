@@ -17,49 +17,95 @@ function MenuGlyph() {
   );
 }
 
+function DesktopGroup({ entry, current }) {
+  const timer = useRef(null);
+  const hovered = useRef(false);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function enter(event) {
+    if (event.pointerType !== "mouse") return;
+    clearTimeout(timer.current);
+    const group = event.currentTarget;
+    if (!group.open) {
+      hovered.current = true;
+      group.open = true;
+    }
+  }
+
+  function leave(event) {
+    if (event.pointerType !== "mouse") return;
+    const group = event.currentTarget;
+    timer.current = setTimeout(() => {
+      if (!group.querySelector(":focus-visible")) group.open = false;
+    }, 160);
+  }
+
+  return (
+    <details
+      name="desktop-links"
+      className="nav-group"
+      onPointerEnter={enter}
+      onPointerLeave={leave}
+      onToggle={(event) => {
+        if (!event.currentTarget.open) hovered.current = false;
+      }}
+    >
+      <summary
+        onClick={(event) => {
+          // A mouse click often follows pointer entry. Keep the freshly opened list visible.
+          if (hovered.current && event.detail > 0) event.preventDefault();
+          hovered.current = false;
+        }}
+      >
+        {entry.label}
+        <Icon name="down" size={18} />
+      </summary>
+      <div className="nav-children">
+        {entry.children.map(({ link, label }, index) => (
+          <Link key={link + index} href={link} aria-current={current(link)}>
+            {label}
+            <Icon name="chevron" size={18} />
+          </Link>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function MobileLink({ item, current }) {
+  return (
+    <li>
+      <Link href={item.link} aria-current={current(item.link)}>
+        {item.label}
+        <Icon name="arrow" size={18} />
+      </Link>
+    </li>
+  );
+}
+
 export default function Header({ signedIn, nav, mobileLinks }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const [submenu, setSubmenu] = useState(null);
   const header = useRef(null);
   const menu = useRef(null);
   const closeButton = useRef(null);
+  const parentButton = useRef(null);
+  const backButton = useRef(null);
+  const current = (url) => (path === url || path.startsWith(url + "/") ? "page" : undefined);
 
-  function navigation(entries, mobile = false) {
-    const current = (url) => path === url || path.startsWith(url + "/");
-    return (
-      <ul className={mobile ? "mt-3" : "desktop-links"}>
-        {entries.map(({ label, link, children }, index) => (
-          <li key={label + index} style={{ "--order": index }}>
-            {children ? (
-              <details name={mobile ? "mobile-links" : "desktop-links"} className="nav-group">
-                <summary>
-                  {label}
-                  <Icon name="down" size={mobile ? 26 : 18} />
-                </summary>
-                <div className="nav-children">
-                  {children.map((item, i) => (
-                    <Link
-                      key={item.link + i}
-                      href={item.link}
-                      aria-current={current(item.link) ? "page" : undefined}
-                    >
-                      {item.label}
-                      <Icon name="chevron" size={18} />
-                    </Link>
-                  ))}
-                </div>
-              </details>
-            ) : (
-              <Link href={link} aria-current={current(link) ? "page" : undefined}>
-                {label}
-                {mobile && <Icon name="arrow" size={26} />}
-              </Link>
-            )}
-          </li>
-        ))}
-      </ul>
-    );
-  }
+  useEffect(() => {
+    const dialog = menu.current;
+    if (!dialog.open) return;
+    if (submenu !== null) {
+      dialog.querySelector("nav").scrollTop = 0;
+      backButton.current?.focus({ preventScroll: true });
+    } else {
+      parentButton.current?.focus({ preventScroll: true });
+      parentButton.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [submenu]);
 
   useEffect(() => {
     const bar = header.current;
@@ -91,6 +137,7 @@ export default function Header({ signedIn, nav, mobileLinks }) {
   function showMenu(event) {
     // Give the dialog a return target on touch browsers that don't focus tapped buttons.
     event.currentTarget.focus({ preventScroll: true });
+    parentButton.current = null;
     menu.current.showModal();
     menu.current.querySelector("nav").scrollTop = 0;
     closeButton.current.focus({ preventScroll: true });
@@ -172,7 +219,19 @@ export default function Header({ signedIn, nav, mobileLinks }) {
         <div className="site-bar flex items-center justify-between gap-2">
           <Brand />
           <nav aria-label="Principal" className="hidden min-w-0 min-[72rem]:block">
-            {navigation(nav)}
+            <ul className="desktop-links">
+              {nav.map((entry, index) => (
+                <li key={entry.label + index}>
+                  {entry.children ? (
+                    <DesktopGroup entry={entry} current={current} />
+                  ) : (
+                    <Link href={entry.link} aria-current={current(entry.link)}>
+                      {entry.label}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
           </nav>
           <div className="flex shrink-0 items-center gap-2 min-[72rem]:gap-4 xl:gap-6">
             <ThemeToggle className="theme-outside" />
@@ -223,7 +282,16 @@ export default function Header({ signedIn, nav, mobileLinks }) {
         id="movil"
         aria-label="Menú móvil"
         className="mobile-menu"
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          setSubmenu(null);
+        }}
+        onCancel={(event) => {
+          if (submenu !== null) {
+            event.preventDefault();
+            setSubmenu(null);
+          }
+        }}
         onClick={(event) => {
           if (event.target.closest("a")) event.currentTarget.close();
         }}
@@ -246,11 +314,61 @@ export default function Header({ signedIn, nav, mobileLinks }) {
         <nav aria-label="Navegación móvil">
           <div className="container">
             <div className="mobile-menu__content">
-              <div>
-                <Label light>Menú</Label>
-                {navigation(mobileLinks, true)}
+              <div className="mobile-pages">
+                <div className="mobile-page mobile-page--root" inert={submenu !== null}>
+                  <Label light>Menú</Label>
+                  <ul>
+                    {mobileLinks.map((entry, index) =>
+                      entry.children ? (
+                        <li key={entry.label + index}>
+                          <button
+                            type="button"
+                            aria-controls={"mobile-group-" + index}
+                            aria-expanded={submenu === index}
+                            data-current={entry.children.some((item) => current(item.link))}
+                            onClick={(event) => {
+                              parentButton.current = event.currentTarget;
+                              setSubmenu(index);
+                            }}
+                          >
+                            {entry.label}
+                            <Icon name="chevron" size={20} />
+                          </button>
+                        </li>
+                      ) : (
+                        <MobileLink key={entry.link + index} item={entry} current={current} />
+                      ),
+                    )}
+                  </ul>
+                </div>
+                {mobileLinks.map((entry, index) =>
+                  entry.children ? (
+                    <div
+                      className="mobile-page"
+                      key={entry.label + index}
+                      id={"mobile-group-" + index}
+                      inert={submenu !== index}
+                    >
+                      <button
+                        type="button"
+                        ref={submenu === index ? backButton : null}
+                        className="mobile-back"
+                        onClick={() => setSubmenu(null)}
+                      >
+                        <Icon name="back" size={18} />
+                        Menú
+                      </button>
+                      <h2 id={"mobile-title-" + index}>{entry.label}</h2>
+                      <ul aria-labelledby={"mobile-title-" + index}>
+                        {entry.children.map((item, i) => (
+                          <MobileLink key={item.link + i} item={item} current={current} />
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null,
+                )}
               </div>
-              <div className="mobile-menu__actions" style={{ "--order": mobileLinks.length }}>
+              <div className="mobile-menu__actions">
                 <Action variant="gold" href={signedIn ? "/mi-cuenta" : "/diagnostico"} size="large">
                   {signedIn ? "Mi cuenta" : "Probar un test gratis"}
                 </Action>

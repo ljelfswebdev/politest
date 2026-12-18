@@ -36,19 +36,19 @@ export function worksheet(attempt, copy) {
     <title>${brand} · ${escape(attempt.title)}</title>
     <style>
       body {
-        color: #182235;
-        background: #f5f7fb;
+        color: #172e27;
+        background: #f5f7f4;
         font: 1rem/1.5 system-ui, sans-serif;
         margin: 2rem auto;
         max-width: 38rem;
         padding: 0 1rem;
       }
       b {
-        color: #28489a;
+        color: #006449;
       }
       fieldset {
         background: white;
-        border: 1px solid #bcc9df;
+        border: 1px solid #b6cbbf;
         border-radius: 1rem;
         padding: 1rem;
         margin: 1.5rem 0;
@@ -68,7 +68,7 @@ export function worksheet(attempt, copy) {
       }
       button {
         padding: 1rem;
-        background: #28489a;
+        background: #006449;
         color: white;
         border: 0;
         border-radius: .75rem;

@@ -165,14 +165,14 @@ try {
   ])
     assert.ok(menu.includes('href="/' + link + '"'), link);
   const { header, mobile } = publicMenus(snapshot.fields.general, snapshot.fields.menus);
-  for (const [links, area] of [
-    [header, "desktop-links"],
-    [mobile, "mobile-links"],
-  ]) {
-    const groups = new Set(links.map((item) => item.group).filter(Boolean));
-    const rendered = home.body.match(new RegExp('<details name="' + area + '"', "g")) || [];
-    assert.equal(rendered.length, groups.size);
-  }
+  const groupCount = (links) => new Set(links.map((item) => item.group).filter(Boolean)).size;
+  assert.equal(
+    (home.body.match(/<details name="desktop-links"/g) || []).length,
+    groupCount(header),
+  );
+  assert.doesNotMatch(menu, /<details/);
+  assert.equal((menu.match(/aria-controls="mobile-group-\d+"/g) || []).length, groupCount(mobile));
+  assert.equal((menu.match(/id="mobile-group-\d+" inert=""/g) || []).length, groupCount(mobile));
   const plusTopic = snapshot.items.g05.live;
   assert.equal(plusTopic.access, "plus");
   async function checkPlusTopic(allowed) {

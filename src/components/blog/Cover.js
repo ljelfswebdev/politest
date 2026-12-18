@@ -1,17 +1,17 @@
 import Image from "next/image";
 
 const palettes = {
-  planner: ["#1645bb", "#98befe", "#ffc342"],
-  speech: ["#f7bd49", "#fff0c9", "#2355d2"],
-  notebook: ["#b7d2ff", "#4c79e8", "#ffd155"],
-  reading: ["#263a84", "#809fee", "#ffad86"],
+  planner: ["#006449", "#98dab8", "#ffc342"],
+  speech: ["#f7bd49", "#fff0c9", "#036549"],
+  notebook: ["#bfdfcf", "#308165", "#ffd155"],
+  reading: ["#164535", "#79bc9d", "#ffad86"],
   map: ["#a2dccd", "#288c8f", "#ff835e"],
-  audio: ["#7659c8", "#c7bafd", "#ffcd59"],
+  audio: ["#6e793a", "#dee8b7", "#ffcd59"],
   cards: ["#ffb49a", "#ff745c", "#ffd064"],
-  mail: ["#b6d6f0", "#88aaf8", "#fa8956"],
+  mail: ["#bfe7d4", "#79b49b", "#fa8956"],
   timer: ["#2d837e", "#8ddac2", "#ffca55"],
 };
-const ink = "#102342",
+const ink = "#172e27",
   paper = "#fffaf0";
 function Star({ x, y, r = 1, fill = paper }) {
   return (

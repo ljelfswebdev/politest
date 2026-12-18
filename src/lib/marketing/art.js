@@ -2,7 +2,7 @@ import { brand } from "../brand.js";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { join } from "node:path";
 const white = "#FFFFFF",
-  navy = "#102342",
+  forest = "#103B30",
   green = "#006449",
   gold = "#FFBE32";
 let ready = false;
@@ -55,12 +55,12 @@ export function graphic(item, slide = 0, second = null) {
     if (size < 23) throw Error("Texto demasiado largo");
     words.forEach((s, i) => text(s, x, y + i * size * 1.17, size, col, bold, max));
   }
-  box(0, 0, w, h, navy);
-  ctx.fillStyle = "#142F59";
+  box(0, 0, w, h, forest);
+  ctx.fillStyle = "#114837";
   ctx.beginPath();
   ctx.arc(1090, -20, 485, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#163361";
+  ctx.fillStyle = "#104333";
   ctx.beginPath();
   ctx.arc(0, h, 340, 0, Math.PI * 2);
   ctx.fill();
@@ -82,8 +82,8 @@ export function graphic(item, slide = 0, second = null) {
   ctx.stroke();
   ctx.restore();
   text(brand, 148, top, 58, white);
-  text("GUARDIA CIVIL    /    INGLÉS", 569, top - 10, 30, "#C0D5FA", true, 424);
-  box(76, top + 43, 924, 2, "#466082");
+  text("GUARDIA CIVIL    /    INGLÉS", 569, top - 10, 30, "#B7E4D1", true, 424);
+  box(76, top + 43, 924, 2, "#48816B");
   const y = top + (video ? 142 : 127);
   text(item.title, 76, y, 60, gold, true, 921);
   const panel = y + 48;
@@ -96,22 +96,22 @@ export function graphic(item, slide = 0, second = null) {
     28,
     green,
   );
-  para(phrase, 117, panel + 140, video ? 62 : 56, navy, 830, video ? 4 : 3);
+  para(phrase, 117, panel + 140, video ? 62 : 56, forest, 830, video ? 4 : 3);
   const line = panel + (video ? 426 : 321);
   if (!single && (!reveal || video)) {
     item.options.forEach((v, i) => {
       const py = line + i * (video ? 135 : 129),
         correct = reveal && item.answer === v;
-      box(75, py, 924, video ? 114 : 107, correct ? gold : "#203E6A", 23);
-      box(98, py + 20, 68, 68, correct ? navy : green, 18);
+      box(75, py, 924, video ? 114 : 107, correct ? gold : "#1A5040", 23);
+      box(98, py + 20, 68, 68, correct ? forest : green, 18);
       text("ABCD"[i], 114, py + 69, 42, white);
-      text(v, 194, py + 70, 44, correct ? navy : white, true, 760);
+      text(v, 194, py + 70, 44, correct ? forest : white, true, 760);
     });
     if (video) {
       if (reveal) para(item.explanation, 80, line + 590, 39, white, 889, 4, false);
       else {
         const progress = Math.max(0, Math.min(1, (second - 1) / 5));
-        box(78, line + 585, 916, 18, "#36527D", 9);
+        box(78, line + 585, 916, 18, "#35745F", 9);
         box(78, line + 585, Math.max(18, (1 - progress) * 916), 18, gold, 9);
         text(String(Math.ceil(5 * (1 - progress))) + " s", 78, line + 692, 68, gold);
       }
@@ -121,8 +121,8 @@ export function graphic(item, slide = 0, second = null) {
     para(item.explanation, 78, line + 158, 58, white, 900, 5, false);
   }
   const foot = video ? 1660 : 1272;
-  box(75, foot - 36, 924, 2, "#466082");
-  text("Practica gratis en " + brand, 76, foot + 22, 33, "#D5E5FF", false);
+  box(75, foot - 36, 924, 2, "#48816B");
+  text("Practica gratis en " + brand, 76, foot + 22, 33, "#DFEDE6", false);
   text(
     single ? "GUÁRDALO" : video ? "RETO DE INGLÉS" : reveal ? "02  /  02" : "01  /  02",
     735,

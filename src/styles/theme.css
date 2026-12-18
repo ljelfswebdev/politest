@@ -3,21 +3,21 @@ html {
 }
 html[data-theme="dark"] {
   color-scheme: dark;
-  --color-primary: #f0f5ff;
+  --color-primary: #eff6f1;
   --color-secondary: #75e4bc;
-  --color-background: #0b1424;
-  --color-surface: #131f34;
-  --color-line: #31425c;
-  --color-muted: #b2c1d9;
-  --color-tint: #163e39;
-  --color-navy: #1b345d;
+  --color-background: #0b1814;
+  --color-surface: #14261f;
+  --color-line: #344b41;
+  --color-muted: #b3c6bc;
+  --color-tint: #1a3b30;
+  --color-navy: #194739;
   --color-brand: #007455;
   --color-success: #64dfb2;
   --color-error: #ff9d9d;
   --color-azure: #75e4bc;
   --shadow-panel: 0 5px 24px #0002;
   --shadow-lift: 0 10px 32px #0004;
-  --field-line: #536886;
+  --field-line: #647e72;
 }
 html[data-theme="dark"] .btn-primary {
   --btn: var(--color-brand);
@@ -31,7 +31,7 @@ html[data-theme="dark"] .btn-primary-outline {
 }
 html[data-theme="dark"] .drop-area {
   background: var(--color-tint);
-  border-color: #567cb7;
+  border-color: #53947c;
 }
 html[data-theme="dark"] .fault-word[aria-pressed="true"] {
   background: #492834;
@@ -40,11 +40,11 @@ html[data-theme="dark"] [data-drop][data-over="true"] {
   background: #463719;
 }
 html[data-theme="dark"] .match-tile[data-state="linked"] {
-  border-color: #537ec2;
+  border-color: #53947c;
 }
 html[data-theme="dark"] input::placeholder,
 html[data-theme="dark"] textarea::placeholder {
-  color: #9aaac3;
+  color: #9eb4a9;
 }
 html[data-theme="dark"] .plan-check:has(:checked) .plan-name {
   background: var(--color-surface);
