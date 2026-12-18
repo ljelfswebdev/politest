@@ -19,7 +19,7 @@ export default function Billing({ user, pricing }) {
       </h2>
       {hasPaidPlus(user) && <p>Acceso hasta el {fmt(user.billing.paidThrough, user.zone)}</p>}
       {manual ? (
-        <p>El equipo de Politest ha asignado tu plan. Este acceso no genera ningún cobro.</p>
+        <p>El equipo te ha asignado este plan. Este acceso no genera ningún cobro.</p>
       ) : (
         !plus && (
           <>

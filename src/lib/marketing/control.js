@@ -7,7 +7,14 @@ export function connections(env = process.env) {
     env.VERCEL_ENV === "production" &&
     env.POLITEST_DISABLE_EXTERNAL !== "1" &&
     env.POLITEST_DEMO !== "1";
-  return { live, ai: live && !!env.POLITEST_MARKETING_OPENAI_KEY, cron: live && !!env.CRON_SECRET };
+  // Keep production data separate from sandbox drafts even while jobs are disabled.
+  const allowed = live && env.POLITEST_MARKETING === "enabled";
+  return {
+    live,
+    allowed,
+    ai: allowed && !!env.POLITEST_MARKETING_OPENAI_KEY,
+    cron: allowed && !!env.CRON_SECRET,
+  };
 }
 
 export function check(ok, message = "Revisa los datos de marketing.", status = 422) {
@@ -122,10 +129,18 @@ export async function configure(actor, input, env = process.env, now = Date.now(
   });
 }
 
+export function active(settings, env = process.env) {
+  return connections(env).allowed && settings.enabled === true && !settings.paused;
+}
+
+export async function marketingActive(env = process.env) {
+  return connections(env).allowed && active(await control(env), env);
+}
+
 export function assertActive(settings, env, ai = false) {
   const ready = connections(env);
-  check(settings.enabled && ready.live, "Marketing en pausa.", 409);
-  if (ai) check(!settings.paused && ready.ai, "IA en pausa o sin conectar.", 409);
+  check(active(settings, env), "Marketing en pausa.", 409);
+  if (ai) check(ready.ai, "IA en pausa o sin conectar.", 409);
 }
 
 // The ledger is in integer microdollars. Reserve using the same CAS as the launch switch.

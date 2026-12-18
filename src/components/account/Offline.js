@@ -1,4 +1,5 @@
 "use client";
+import { brand } from "@/lib/brand";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { request } from "@/lib/client";
@@ -20,7 +21,7 @@ export default function Offline({ choices, copy }) {
       const file = new Blob([worksheet(attempt, copy)], { type: "text/html;charset=utf-8" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(file);
-      link.download = "Politest-" + attempt.id.slice(0, 8) + ".html";
+      link.download = brand + "-" + attempt.id.slice(0, 8) + ".html";
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
     } catch (e) {

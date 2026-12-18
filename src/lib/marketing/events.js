@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { store } from "../db.js";
-import { check, collection, periods } from "./control.js";
+import { check, collection, periods, marketingActive } from "./control.js";
 import { siteFields } from "../admin/site.js";
 export const events = ["visit", "start", "finish", "register", "return", "plus"];
 const origins = ["instagram", "email", "partner"];
@@ -9,6 +9,7 @@ export async function signal(
   env = process.env,
   now = Date.now(),
 ) {
+  if (!(await marketingActive(env))) return { ok: true, recorded: false };
   check(
     origins.includes(source) &&
       events.includes(event) &&

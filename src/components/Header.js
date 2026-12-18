@@ -23,7 +23,70 @@ export default function Header({ signedIn, nav, mobileLinks }) {
   const header = useRef(null);
   const menu = useRef(null);
   const closeButton = useRef(null);
-  const current = (url) => (path === url || path.startsWith(url + "/") ? "page" : undefined);
+
+  function navigation(entries, mobile = false) {
+    const current = (url) => path === url || path.startsWith(url + "/");
+    return (
+      <ul className={mobile ? "mt-3" : "desktop-links"}>
+        {entries.map(({ label, link, children }, index) => (
+          <li key={label + index} style={{ "--order": index }}>
+            {children ? (
+              <details name={mobile ? "mobile-links" : "desktop-links"} className="nav-group">
+                <summary>
+                  {label}
+                  <Icon name="down" size={mobile ? 26 : 18} />
+                </summary>
+                <div className="nav-children">
+                  {children.map((item, i) => (
+                    <Link
+                      key={item.link + i}
+                      href={item.link}
+                      aria-current={current(item.link) ? "page" : undefined}
+                    >
+                      {item.label}
+                      <Icon name="chevron" size={18} />
+                    </Link>
+                  ))}
+                </div>
+              </details>
+            ) : (
+              <Link href={link} aria-current={current(link) ? "page" : undefined}>
+                {label}
+                {mobile && <Icon name="arrow" size={26} />}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  useEffect(() => {
+    const bar = header.current;
+    function dismiss(event) {
+      if (event.type === "keydown" && event.key !== "Escape") return;
+      const group = bar.querySelector(".nav-group[open]");
+      if (!group) return;
+      if (event.type === "keydown") {
+        event.preventDefault();
+        group.querySelector("summary").focus();
+      } else if (
+        group.contains(event.target) &&
+        (event.type !== "click" || !event.target.closest("a"))
+      ) {
+        return;
+      }
+      group.open = false;
+    }
+    document.addEventListener("click", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("click", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", dismiss);
+    };
+  }, []);
 
   function showMenu(event) {
     // Give the dialog a return target on touch browsers that don't focus tapped buttons.
@@ -53,7 +116,11 @@ export default function Header({ signedIn, nav, mobileLinks }) {
     function update() {
       frame = 0;
       const y = position();
-      if (y <= bar.offsetHeight || dialog.open || bar.querySelector(":focus-visible")) {
+      if (
+        y <= bar.offsetHeight ||
+        dialog.open ||
+        bar.querySelector(".nav-group[open], :focus-visible")
+      ) {
         reveal();
         return;
       }
@@ -82,7 +149,12 @@ export default function Header({ signedIn, nav, mobileLinks }) {
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 72rem)");
-    const dismiss = () => menu.current?.close();
+    const dismiss = () => {
+      menu.current?.close();
+      header.current.querySelectorAll(".nav-group[open]").forEach((group) => {
+        group.open = false;
+      });
+    };
     desktop.addEventListener("change", dismiss);
     window.addEventListener("popstate", dismiss);
     return () => {
@@ -99,20 +171,8 @@ export default function Header({ signedIn, nav, mobileLinks }) {
       <div className="container">
         <div className="site-bar flex items-center justify-between gap-2">
           <Brand />
-          <nav
-            aria-label="Principal"
-            className="hidden min-w-0 items-center gap-4 overflow-x-auto whitespace-nowrap min-[72rem]:flex xl:gap-5"
-          >
-            {nav.map(({ link: url, label }, index) => (
-              <Link
-                key={url + index}
-                href={url}
-                aria-current={current(url)}
-                className="flex min-h-11 items-center font-semibold transition-colors hover:text-secondary aria-[current]:text-secondary"
-              >
-                {label}
-              </Link>
-            ))}
+          <nav aria-label="Principal" className="hidden min-w-0 min-[72rem]:block">
+            {navigation(nav)}
           </nav>
           <div className="flex shrink-0 items-center gap-2 min-[72rem]:gap-4 xl:gap-6">
             <ThemeToggle className="theme-outside" />
@@ -188,16 +248,7 @@ export default function Header({ signedIn, nav, mobileLinks }) {
             <div className="mobile-menu__content">
               <div>
                 <Label light>Menú</Label>
-                <ul className="mt-3">
-                  {mobileLinks.map(({ link: url, label }, index) => (
-                    <li key={url + index} style={{ "--order": index }}>
-                      <Link href={url} aria-current={current(url)}>
-                        {label}
-                        <Icon name="arrow" size={26} />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                {navigation(mobileLinks, true)}
               </div>
               <div className="mobile-menu__actions" style={{ "--order": mobileLinks.length }}>
                 <Action variant="gold" href={signedIn ? "/mi-cuenta" : "/diagnostico"} size="large">

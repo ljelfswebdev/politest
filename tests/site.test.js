@@ -1,3 +1,4 @@
+import { groupLinks } from "../src/lib/admin/structure.js";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { testStore } from "./adapter.js";
@@ -82,4 +83,32 @@ test("editorial backups restore once and empty stores never serve starter lesson
   assert.equal(Object.keys(doc.items).length, 82);
   assert.equal((await revision(doc.items.g25.live.hash)).topic.id, "g25");
   assert.deepEqual(await siteFields(), backup.fields);
+});
+
+test("dropdown labels survive menu editing, export and restore, leaving footer links flat", async () => {
+  const { fields, v } = await siteDocument();
+  const menus = structuredClone(fields.menus);
+  const links = [
+    { label: "A", link: "/a", group: "Group" },
+    { label: "B", link: "/b" },
+    { label: "C", link: "/c", group: "Group" },
+  ];
+  menus.items[0].links = links;
+  for (const group of ["<em>", "x".repeat(46), 5]) {
+    const invalid = structuredClone(menus);
+    invalid.items[0].links[0].group = group;
+    await assert.rejects(saveSite(admin, { version: v, changes: { menus: invalid } }), {
+      status: 422,
+    });
+  }
+  await saveSite(admin, { version: v, changes: { menus } });
+  const backup = await exportContent(admin);
+  globalThis.__politestTestAdapter = testStore({ empty: true });
+  await restoreContent(backup);
+  const restored = (await siteFields()).menus.items[0].links;
+  assert.deepEqual(restored, links);
+  assert.deepEqual(groupLinks(restored), [
+    { label: "Group", children: [links[0], links[2]] },
+    links[1],
+  ]);
 });

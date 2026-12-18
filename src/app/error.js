@@ -6,7 +6,7 @@ export default function ErrorPage({ reset }) {
       <h1>No hemos podido cargar la página</h1>
       <p>
         Revisa tu conexión y vuelve a intentarlo. Si el problema continúa, contacta con el equipo de
-        Politest.
+        soporte.
       </p>
       <button className="btn btn-primary" onClick={reset}>
         Volver a intentar

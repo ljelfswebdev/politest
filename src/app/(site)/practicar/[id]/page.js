@@ -1,5 +1,5 @@
 import Example from "@/components/Example";
-import { roundCount, sessionLength } from "@/lib/learning/practice-bank";
+import { roundCount, sessionLength, usesPatterns } from "@/lib/learning/practice-bank";
 import { tilesFor } from "@/lib/learning/exercises";
 import { notFound, redirect } from "next/navigation";
 import Link from "@/components/SiteLink";
@@ -33,10 +33,15 @@ export default async function TopicPractice({ params, searchParams }) {
   const pack = allowed ? source : null;
   const bank = pack ? [...pack.questions, ...(pack.drills || [])] : [];
   const matrix = {};
-  for (const type of Object.keys(formats)) {
+  const types =
+    t.level === "Examen"
+      ? ["single", ...Object.keys(formats).filter((type) => type !== "single")]
+      : Object.keys(formats);
+  for (const type of types) {
+    const generated = usesPatterns(pack, type);
     for (const stage of ["easy", "medium", "hard"]) {
       const qs = bank.filter((q) => q.stage === stage && q.type === type);
-      if (!pack?.patterns && qs.length < 7) continue;
+      if (!generated && qs.length < 7) continue;
       const rows = history.filter(
         (a) =>
           a.topic === t.id &&
@@ -48,8 +53,9 @@ export default async function TopicPractice({ params, searchParams }) {
       const last = rows.find((a) => a.submitted);
       const draft = rows.find((a) => !a.submitted);
       const amount =
-        (pack.patterns ? sessionLength : Math.min(sessionLength, qs.length)) + " preguntas";
-      const replay = pack.patterns ? rows.length >= roundCount(stage) : rows.length > 0;
+        (generated ? sessionLength : Math.min(sessionLength, qs.length)) + " preguntas";
+      const rounds = generated ? roundCount(stage) : Math.ceil(qs.length / sessionLength);
+      const replay = rows.length >= rounds;
       matrix[type] ||= {};
       matrix[type][stage] = {
         amount,

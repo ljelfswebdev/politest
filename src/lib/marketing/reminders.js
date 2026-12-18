@@ -1,8 +1,9 @@
+import { brand } from "../brand.js";
 import { siteOrigin } from "../site-origin.js";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { store, update } from "../db.js";
 import { deliver, mailProvider } from "../mail.js";
-import { check, connections, collection, periods } from "./control.js";
+import { check, marketingActive, collection, periods } from "./control.js";
 
 export function optedIn(user) {
   return !!(
@@ -41,14 +42,19 @@ export function message(doc, user, env, test = false) {
   return {
     to: user.email,
     subject: (test ? "[Prueba] " : "") + doc.title,
-    text: doc.body + "\n\n" + action + "\n\nPolitest · Cancelar recordatorios\n" + stop,
+    text: doc.body + "\n\n" + action + "\n\n" + brand + " · Cancelar recordatorios\n" + stop,
   };
 }
 
 // Only the admin's own test inbox can receive a message through this request.
 export async function sendTest(doc, user, env) {
   check(
-    doc.kind === "email" && user.role === "admin" && user.active && mailProvider(env) && user.email,
+    (await marketingActive(env)) &&
+      doc.kind === "email" &&
+      user.role === "admin" &&
+      user.active &&
+      mailProvider(env) &&
+      user.email,
     "Revisa el correo de prueba.",
     409,
   );
@@ -67,7 +73,7 @@ export function reminderFor(user, history, now) {
 }
 export async function sendReminders(env, now, send = deliver) {
   const result = { sent: 0, failed: 0 };
-  if (!connections(env).live || env.POLITEST_REMINDERS !== "enabled" || !mailProvider(env))
+  if (!(await marketingActive(env)) || env.POLITEST_REMINDERS !== "enabled" || !mailProvider(env))
     return result;
   const users = await store().list("users", { active: true, role: "student" }, "created", 0, {
     _id: 1,
@@ -102,7 +108,8 @@ export async function sendReminders(env, now, send = deliver) {
         optedIn(current) &&
         current.remindersAt === remindersAt &&
         review?.state === "approved" &&
-        review.v === draft.v
+        review.v === draft.v &&
+        (await marketingActive(env))
       ) {
         state = (await send(message(review, current, env), env)) ? "sent" : "failed";
       }

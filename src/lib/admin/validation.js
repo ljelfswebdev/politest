@@ -369,7 +369,13 @@ export function validateLesson(pack, profiles = []) {
   list(pack.questions, "questions", 500);
   pack.questions.forEach((q, i) => validateQuestion(q, "questions[" + i + "]", t));
   if (t.level === "Examen") {
-    ensure(!pack.patterns && !pack.drills, "patterns");
+    ensure(!pack.drills, "drills");
+    if (pack.patterns) {
+      ensure(
+        pack.patterns.every((row) => row.variants?.length === 15),
+        "patterns.variants",
+      );
+    }
     pack.questions.forEach((q, i) => validateExamQuestion(q, "questions[" + i + "]"));
   }
   unique(

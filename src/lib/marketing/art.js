@@ -1,8 +1,9 @@
+import { brand } from "../brand.js";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { join } from "node:path";
 const white = "#FFFFFF",
   navy = "#102342",
-  blue = "#2055D6",
+  green = "#006449",
   gold = "#FFBE32";
 let ready = false;
 function fontInit() {
@@ -64,16 +65,23 @@ export function graphic(item, slide = 0, second = null) {
   ctx.arc(0, h, 340, 0, Math.PI * 2);
   ctx.fill();
   const top = video ? 222 : 100;
-  box(75, top - 51, 56, 56, gold, 14);
-  ctx.strokeStyle = navy;
-  ctx.lineWidth = 8;
-  ctx.lineCap = "round";
+  ctx.save();
+  ctx.translate(75, top - 51);
+  ctx.scale(56 / 48, 56 / 48);
+  box(0, 0, 48, 48, green, 13);
+  ctx.strokeStyle = white;
+  ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.moveTo(90, top - 24);
-  ctx.lineTo(101, top - 13);
-  ctx.lineTo(118, top - 35);
+  ctx.arc(23.25, 24.08, 14, -0.85, 0.65, true);
   ctx.stroke();
-  text("Politest", 148, top, 58, white);
+  ctx.strokeStyle = gold;
+  ctx.beginPath();
+  ctx.moveTo(19, 21);
+  ctx.lineTo(25, 27);
+  ctx.lineTo(40, 12);
+  ctx.stroke();
+  ctx.restore();
+  text(brand, 148, top, 58, white);
   text("GUARDIA CIVIL    /    INGLÉS", 569, top - 10, 30, "#C0D5FA", true, 424);
   box(76, top + 43, 924, 2, "#466082");
   const y = top + (video ? 142 : 127);
@@ -86,7 +94,7 @@ export function graphic(item, slide = 0, second = null) {
     117,
     panel + 62,
     28,
-    blue,
+    green,
   );
   para(phrase, 117, panel + 140, video ? 62 : 56, navy, 830, video ? 4 : 3);
   const line = panel + (video ? 426 : 321);
@@ -95,7 +103,7 @@ export function graphic(item, slide = 0, second = null) {
       const py = line + i * (video ? 135 : 129),
         correct = reveal && item.answer === v;
       box(75, py, 924, video ? 114 : 107, correct ? gold : "#203E6A", 23);
-      box(98, py + 20, 68, 68, correct ? navy : blue, 18);
+      box(98, py + 20, 68, 68, correct ? navy : green, 18);
       text("ABCD"[i], 114, py + 69, 42, white);
       text(v, 194, py + 70, 44, correct ? navy : white, true, 760);
     });
@@ -114,7 +122,7 @@ export function graphic(item, slide = 0, second = null) {
   }
   const foot = video ? 1660 : 1272;
   box(75, foot - 36, 924, 2, "#466082");
-  text("Practica gratis en Politest", 76, foot + 22, 33, "#D5E5FF", false);
+  text("Practica gratis en " + brand, 76, foot + 22, 33, "#D5E5FF", false);
   text(
     single ? "GUÁRDALO" : video ? "RETO DE INGLÉS" : reveal ? "02  /  02" : "01  /  02",
     735,

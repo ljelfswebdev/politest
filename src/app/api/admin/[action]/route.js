@@ -1,3 +1,4 @@
+import { brand } from "@/lib/brand";
 import { manageSubmission } from "@/lib/forms";
 import { setStudentTier } from "@/lib/admin/students";
 import { saveSite, siteDocument } from "@/lib/admin/site";
@@ -83,7 +84,7 @@ export const GET = endpoint(async ({ user, params, request }) => {
   }
   if (params.action === "backup")
     return json(await exportContent(user), 200, {
-      "Content-Disposition": 'attachment; filename="Politest-Catalogue.json"',
+      "Content-Disposition": `attachment; filename="${brand}-Catalogue.json"`,
     });
   authorize(user, "edit");
   if (params.action !== "export") throw new RequestError("Operación desconocida.", 404);

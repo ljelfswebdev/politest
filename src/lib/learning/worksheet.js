@@ -1,3 +1,4 @@
+import { brand } from "../brand.js";
 // The portable file contains only public prompts and randomised choices.
 // It runs without a server or credentials. Grading happens back in the account.
 const escape = (value) =>
@@ -32,7 +33,7 @@ export function worksheet(attempt, copy) {
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Politest · ${escape(attempt.title)}</title>
+    <title>${brand} · ${escape(attempt.title)}</title>
     <style>
       body {
         color: #182235;
@@ -78,7 +79,7 @@ export function worksheet(attempt, copy) {
   </head>
   <body>
     <main>
-      <b>Politest · ${escape(copy.offline)}</b>
+      <b>${brand} · ${escape(copy.offline)}</b>
       <h1>${escape(attempt.title)}</h1>
       <p>${escape(copy.offlineSteps)}</p>
       <form data-id="${escape(attempt.id)}" data-version="${escape(attempt.v)}">
@@ -98,7 +99,7 @@ export function worksheet(attempt, copy) {
         const file = new Blob([JSON.stringify(payload)], {type: "application/json"});
         const link = document.createElement("a");
         link.href = URL.createObjectURL(file);
-        link.download = "Politest-" + payload.id.slice(0,8) + ".json";
+        link.download = "${brand}-" + payload.id.slice(0,8) + ".json";
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 10000);
       });

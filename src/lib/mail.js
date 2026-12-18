@@ -1,3 +1,4 @@
+import { brand } from "./brand.js";
 import { RequestError } from "./request-error.js";
 
 // Keep API tokens and recipient addresses on the server.
@@ -16,7 +17,7 @@ export async function deliver({ to, subject, text, replyTo }, env = process.env,
   if (!provider) return false;
   if (!to || [to, subject, replyTo].filter(Boolean).some((value) => /[\r\n]/.test(value)))
     throw new RequestError("Comprueba los datos del mensaje.");
-  const title = "Politest · " + subject;
+  const title = brand + " · " + subject;
   try {
     if (provider === "Resend") {
       const response = await send("https://api.resend.com/emails", {
@@ -24,7 +25,7 @@ export async function deliver({ to, subject, text, replyTo }, env = process.env,
         headers: {
           Authorization: "Bearer " + env.RESEND_API_KEY,
           "Content-Type": "application/json",
-          "User-Agent": "Politest/1.0",
+          "User-Agent": brand + "/1.0",
         },
         cache: "no-store",
         redirect: "error",

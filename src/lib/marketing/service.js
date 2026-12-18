@@ -1,3 +1,4 @@
+import { brand } from "../brand.js";
 import { siteOrigin } from "../site-origin.js";
 import { randomUUID } from "node:crypto";
 import { store, conflict } from "../db.js";
@@ -8,6 +9,7 @@ import { savePost } from "../blog/posts.js";
 import { slugify } from "../blog/shared.js";
 import { mailProvider } from "../mail.js";
 import {
+  active,
   collection,
   check,
   configure,
@@ -80,8 +82,8 @@ export async function dashboard(user, env = process.env, now = Date.now()) {
     usage: counters(settings, now),
     ready: {
       ...connections(env),
-      mail: !!mailProvider(env),
-      reminders: env.POLITEST_REMINDERS === "enabled",
+      mail: active(settings, env) && !!mailProvider(env),
+      reminders: active(settings, env) && env.POLITEST_REMINDERS === "enabled",
     },
     origin: siteOrigin(env),
   };
@@ -191,7 +193,7 @@ async function save(actor, input, env, now) {
           art: "notebook",
           exam: "guardia-civil",
           title: old.title,
-          author: "Politest",
+          author: brand,
           body: old.body + "\n\n" + old.link,
           excerpt: old.body.slice(0, 240),
         },
@@ -250,7 +252,7 @@ export async function command(user, input, env = process.env, now = Date.now()) 
 
 export async function daily(env = process.env, now = Date.now()) {
   const settings = await control(env);
-  if (!settings.enabled || settings.paused || !connections(env).live) return { skipped: true };
+  if (!active(settings, env)) return { skipped: true };
   const { day } = periods(now);
   const jobs = collection("jobs", env);
   const job = { _id: day, created: now, state: "working", v: 1 };

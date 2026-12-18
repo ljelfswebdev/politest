@@ -525,6 +525,14 @@ export default function Marketing({ data, lang }) {
               {ready.ai ? "✓" : "—"} · {t("Reminders", "Recordatorios")}{" "}
               {ready.reminders ? "✓" : "—"}
             </p>
+            {!ready.allowed && (
+              <p className="rounded-xl bg-tint p-3 text-sm font-bold">
+                {t(
+                  "Marketing is off. Drafts are available. AI, jobs, tracking and email are disabled.",
+                  "Marketing desactivado. Puedes preparar borradores. La IA, las tareas, la medición y los correos están desactivados.",
+                )}
+              </p>
+            )}
             <p>
               {usage.day} · Madrid · USD {(usage.today / 1e6).toFixed(4)} /{" "}
               {(usage.spent / 1e6).toFixed(4)}
@@ -578,6 +586,7 @@ export default function Marketing({ data, lang }) {
             </button>
             <button
               className={secondary}
+              disabled={!ready.allowed && s.paused}
               onClick={() => run({ action: "pause", paused: !s.paused, revision: s.revision })}
             >
               {s.paused ? t("Resume", "Reanudar") : t("Pause all", "Pausar todo")}

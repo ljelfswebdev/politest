@@ -1,8 +1,8 @@
 @theme {
-  --color-brand: #2055d6;
+  --color-brand: #006449;
   --color-navy: #102342;
   --color-primary: #102342;
-  --color-secondary: #2055d6;
+  --color-secondary: #006449;
   --color-tertiary: #ffbe32;
   --color-background: #f3f6fb;
   --color-surface: #ffffff;
@@ -10,10 +10,10 @@
   --color-error: #bd303b;
   --color-muted: #50617b;
   --color-line: #dbe3ef;
-  --color-tint: #eaf0ff;
+  --color-tint: #e4f5ee;
   --color-night: #091931;
   --color-cloud: #dfe8fa;
-  --color-azure: #4286ff;
+  --color-azure: #098663;
   --radius-panel: 1rem;
   --shadow-panel: 0 6px 25px rgb(16 35 66 / 5%);
   --shadow-lift: 0 12px 42px rgb(16 35 66 / 11%);

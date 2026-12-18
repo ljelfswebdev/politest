@@ -18,8 +18,8 @@ export function sentence(pattern, i, variant = 0) {
   const prompt = pad(
     spanish
       .replaceAll("@", es)
-      .replace(/\ba el /g, "al ")
-      .replace(/\bde el /g, "del "),
+      .replace(/(?<!\p{L})a el /gu, "al ")
+      .replace(/(?<!\p{L})de el /gu, "del "),
   );
   const frame = pad(english.replaceAll("@", en));
   const correct = pad(frame.replace("___", target));
@@ -40,6 +40,14 @@ export function sentence(pattern, i, variant = 0) {
 }
 
 const spelling = [
+  [/\brealised\b/g, "realized"],
+  [/\bcancelled\b/g, "canceled"],
+  [/\btravellers\b/g, "travelers"],
+  [/\btheatre\b/g, "theater"],
+  [/\blorry\b/g, "truck"],
+  [/\btorch\b/g, "flashlight"],
+  [/\bmotorbike\b/g, "motorcycle"],
+  [/\bcar park\b/g, "parking lot"],
   [/\btravelling\b/g, "traveling"],
   [/\btravelled\b/g, "traveled"],
   [/\bcolour\b/g, "color"],
@@ -72,6 +80,9 @@ export function alternatives(line) {
         a.replace(/^I am (at|in) the /, (_, p) => "I am " + (p === "in" ? "at" : "in") + " the "),
       );
     if (/^I have lived here since /.test(a)) out.add(a.replace("lived", "been living"));
+    if (a.includes(" has lived in ") && a.includes(" since "))
+      out.add(a.replace("has lived", "has been living"));
+    if (a.includes(" has worked here since ")) out.add(a.replace("has worked", "has been working"));
     if (/^She has lived here since /.test(a)) out.add(a.replace("lived", "been living"));
     if (/^I have worked here since /.test(a)) out.add(a.replace("worked", "been working"));
     if (/^.+ has got /.test(a)) out.add(a.replace("has got", "has"));
@@ -110,12 +121,17 @@ export function practiceSentence(pack, type, series, row, card = 0) {
     : 0;
   return sentence(pattern, term, variant);
 }
+// Exam units keep the four-option questions with individual explanations for single choice.
+export function usesPatterns(pack, type) {
+  return !!pack?.patterns && !(pack.topic.level === "Examen" && type === "single");
+}
+
 export function practiceRound(pack, type, stage, round, { dialogue, instructions }) {
   const level = difficulties.indexOf(stage);
   if (
     level < 0 ||
     !Object.hasOwn(formats, type) ||
-    !pack.patterns ||
+    !usesPatterns(pack, type) ||
     !Number.isInteger(round) ||
     round < 0 ||
     round >= roundCount(stage)

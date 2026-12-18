@@ -1,5 +1,5 @@
 import { examRoute, examScore, scoredQuestions } from "./exam.js";
-import { practiceSet, sessionLength } from "./practice-bank.js";
+import { practiceSet, sessionLength, usesPatterns } from "./practice-bank.js";
 import { randomUUID, randomInt } from "node:crypto";
 import { store, conflict, update } from "../db.js";
 import { RequestError } from "../request-error.js";
@@ -271,7 +271,8 @@ export async function start(input, owner, user) {
     hash = t.hash;
     const pack = await revision(hash);
     const past = previous.filter((a) => a.revision === hash && a.mode === "focus");
-    const pool = pack.patterns
+    const generated = usesPatterns(pack, input.format);
+    const pool = generated
       ? practiceSet(pack, input.format, stage, past, settings)
       : shuffle(
           [...pack.questions, ...(pack.drills || [])].filter(
@@ -282,9 +283,11 @@ export async function start(input, owner, user) {
     const used = new Set(past.flatMap((a) => a.issued || a.results?.map((q) => q.id) || []));
     if (!input.replay && pool.every((q) => used.has(q.id)))
       fail("Ya has visto todas las series. Vuelve al tema y elige Repasar para repetirlas.", 409);
-    if (!input.replay && !pack.patterns) {
+    if (!generated) {
       const issued = new Set(previous.flatMap((a) => a.issued || []));
-      pool.sort((a, b) => Number(issued.has(a.id)) - Number(issued.has(b.id)));
+      // Exhaust this format before repeating, even if a question appeared in a guided lesson.
+      const priority = (q) => 2 * Number(used.has(q.id)) + Number(issued.has(q.id));
+      pool.sort((a, b) => priority(a) - priority(b));
     }
     questions = shuffle(pool.slice(0, sessionLength)).map((q) => ({
       ...q,

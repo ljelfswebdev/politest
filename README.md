@@ -1,4 +1,4 @@
-# Politest
+# ClaveGC
 
 Aplicación independiente para entrenar la prueba de inglés de acceso a la Escala de Cabos y Guardias de la Guardia Civil. Incluye simulacros puntuados, un archivo de exámenes, un itinerario acumulativo y ejercicios de refuerzo.
 
@@ -8,8 +8,8 @@ Usa Node 22.13 o posterior. La versión de referencia está en `.nvmrc`. Si tu t
 
 1. Ejecuta `npm ci` desde una red con acceso al registro npm. En una copia nueva, parte de `.env.example` y crea `.env.local`. Conserva un archivo local existente.
 2. Configura `MONGODB_URI`, `POLITEST_DATABASE=politest`, `NEXT_PUBLIC_SITE_URL=http://localhost:3000` y un `AUTH_SECRET` aleatorio de al menos 32 caracteres. Para generar uno usa `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`. No incluyas secretos en Git.
-3. Ejecuta `npm run db:check` para verificar la conexión. Si ya existe el catálogo de Politest, usa esa base sin importar nada. Para una base nueva, descarga una copia privada desde **Settings → Export all content** en el panel de origen. Ejecuta `npm run db:restore -- /ruta/Politest-Catalogue.json` en preparación con las colecciones editoriales vacías. El comando verifica el formato y las revisiones antes de insertar.
-4. Ejecuta `npm run dev` y abre [Politest](http://localhost:3000). El sitio necesita MongoDB para leer y publicar. No crea material en la primera visita. El sitio de alumnos utiliza el mismo control de acceso en desarrollo y producción. Para probar Plus, asigna el plan a una cuenta de alumno desde **Students** y usa otra ventana para iniciar sesión con ella. Las cuentas de equipo pueden revisar el material en **Lessons → Preview**.
+3. Ejecuta `npm run db:check` para verificar la conexión. Si ya existe el catálogo de Politest, usa esa base sin importar nada. Para una base nueva, descarga una copia privada desde **Settings → Export all content** en el panel de origen. Ejecuta `npm run db:restore -- /ruta/ClaveGC-Catalogue.json` en preparación con las colecciones editoriales vacías. El comando verifica el formato y las revisiones antes de insertar.
+4. Ejecuta `npm run dev` y abre [ClaveGC](http://localhost:3000). El sitio necesita MongoDB para leer y publicar. No crea material en la primera visita. El sitio de alumnos utiliza el mismo control de acceso en desarrollo y producción. Para probar Plus, asigna el plan a una cuenta de alumno desde **Students** y usa otra ventana para iniciar sesión con ella. Las cuentas de equipo pueden revisar el material en **Lessons → Preview**.
 5. Para probar sin red tras instalar las dependencias, `npm run dev:demo` sirve la aplicación en [127.0.0.1:3011](http://127.0.0.1:3011). La consola muestra credenciales aleatorias de equipo. La demostración utiliza registros sintéticos. Con la variable de entorno `POLITEST_TEST_SNAPSHOT` puedes indicar la ruta absoluta de una copia privada de contenido. Las sesiones, los intentos y las ediciones se eliminan al cerrar el proceso. El correo y los pagos permanecen desactivados. Detén otros procesos de Next que usen el mismo directorio de compilación.
 
 ## Publicación de la edición Guardia Civil
@@ -36,7 +36,7 @@ Entra por `/admin` o `/admin/login` con correo y contraseña. Si cambias `ADMIN_
 | Ruta del panel | Qué se edita |
 | --- | --- |
 | [Pages](http://localhost:3000/admin/paginas) | Portada con banners independientes para invitados y alumnos, contacto, acceso, pie, listados, planes, requisitos, textos legales, consentimiento, ayuda, guía y diagnóstico |
-| [Menus](http://localhost:3000/admin/menus) | Crear y ordenar menús y asignarlos a la cabecera, el móvil y el pie |
+| [Menus](http://localhost:3000/admin/menus) | Crear y ordenar menús con desplegables y asignarlos a la cabecera, el móvil y el pie |
 | [Forms](http://localhost:3000/admin/formularios) | Campos, orden, destinatario privado por formulario, consentimiento y mensaje de confirmación |
 | [Submissions](http://localhost:3000/admin/envios) | Consultas recibidas, estado de lectura y reintento de avisos fallidos |
 | [Students](http://localhost:3000/admin/alumnos) | Acceso manual a Plus o al plan gratuito y vuelta al modo automático |
@@ -56,13 +56,14 @@ Conserva el JSON fuera del proyecto. Contiene las soluciones. No incluye las cue
 | Correo | Resend usa `RESEND_API_KEY` y `RESEND_FROM_EMAIL`. Utiliza un remitente verificado. Si faltan, se admite Nodemailer con `SMTP_URL` y `SMTP_FROM`. En **Forms → Notification email** elige un buzón privado por formulario y publica los cambios. Si aún no se ha configurado, se usa `FORM_NOTIFICATION_EMAIL` y, en su defecto, `CONTACT_RECIPIENT_EMAIL`. Solo configura `SUPPORT_EMAIL` si quieres publicar una dirección de contacto. La demostración y la verificación automática no envían mensajes. |
 | Imágenes | Se incluyen la portada y la secuencia ilustrada en WebP. En Portada y en Blog se pueden subir imágenes a `politest/portada` con las credenciales de Cloudinary. El preset es opcional. No utilices esta función para audio privado ni para contenido restringido. |
 | Previsualización | `SITE_ACCESS_REQUIRED=1` y `SITE_ACCESS_SHA256` con el SHA-256 hexadecimal de usuario, dos puntos y contraseña. La vista previa de Vercel requiere ese control. El webhook lleva su propia firma y la tarea de conciliación exige un token. |
+| Marketing | Apagado por defecto. Consulta los controles de activación en [Operaciones](docs/OPERACIONES.md#marketing). |
 | Planes | Gratis y Plus por 3,99 € al mes. El precio es informativo y el acceso se asigna en Alumnos. Cobros desactivados. |
 
 Para desarrollo conserva la dirección local. En producción configura `NEXT_PUBLIC_SITE_URL` con el origen HTTPS público. Si falta o sigue apuntando a localhost, el servidor de Vercel utiliza `VERCEL_PROJECT_PRODUCTION_URL`. En las vistas previas utiliza `VERCEL_URL` para generar enlaces del propio despliegue. Comprueba las [variables de sistema de Vercel](https://vercel.com/docs/environment-variables/system-environment-variables).
 
 ## Comprobaciones
 
-Por defecto, la integración continua utiliza datos sintéticos sin conectar con Atlas. Para revisar la copia de una instalación, ejecuta `npm run content:validate -- /ruta/Politest-Catalogue.json`. Antes de la batería completa o de generar el informe visual, define `export POLITEST_TEST_SNAPSHOT=/ruta/Politest-Catalogue.json` en la misma terminal. Las pruebas del inventario completo comprueban los recuentos y las rutas de la edición documentada. Actualiza las expectativas si cambia el catálogo.
+Por defecto, la integración continua utiliza datos sintéticos sin conectar con Atlas. Para revisar la copia de una instalación, ejecuta `npm run content:validate -- /ruta/ClaveGC-Catalogue.json`. Antes de la batería completa o de generar el informe visual, define `export POLITEST_TEST_SNAPSHOT=/ruta/ClaveGC-Catalogue.json` en la misma terminal. Las pruebas del inventario completo comprueban los recuentos y las rutas de la edición documentada. Actualiza las expectativas si cambia el catálogo.
 
 - `npm run verify` ejecuta lint, formato, comprobación de JavaScript con JSDoc, validación del banco, pruebas con cobertura y compilación de producción.
 - `npm run verify:integration` también recorre las rutas compiladas con almacenamiento aislado y solicitudes HTTP en memoria.

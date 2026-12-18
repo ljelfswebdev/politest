@@ -8,11 +8,13 @@
 | Preguntas guiadas de gramática | 720 | 2.400 |
 | Unidades de examen | 6 | 20 |
 | Preguntas de unidades | 600 | 2.000 |
+| Práctica generada de las unidades de examen | 4.200 | 14.000 |
+| Práctica generada de los temas de gramática | 14.400 | 48.000 |
 | Simulacros | 15 | 50 |
 | Preguntas de simulacros, incluidas las reservas | 315 | 1.050 |
 | Tarjetas de vocabulario | 180 | 600 |
 
-Hay tres diagnósticos de diez preguntas y tres ejemplos. Los simulacros no se utilizan como fuente de las series mixtas. Cada unidad de examen contiene tres series de diez por dificultad y una autoevaluación de diez. Los ejercicios de refuerzo conservan ocho formatos. La cifra de enunciados únicos excluye las variaciones que reutilizan los patrones de la práctica de gramática.
+Hay tres diagnósticos de diez preguntas y tres ejemplos. Los simulacros no se utilizan como fuente de las series mixtas. Cada unidad de examen contiene tres series de diez por dificultad y una autoevaluación de diez. En cada unidad de examen se añaden siete formatos a la opción múltiple. Cada formato nuevo tiene cuatro series fáciles, tres medias y tres difíciles, de diez ejercicios cada una. Las series se generan a partir de 200 estructuras bilingües. Los ejercicios de refuerzo conservan ocho formatos. La cifra de enunciados únicos excluye las variaciones que reutilizan los patrones de la práctica de gramática.
 
 El archivo incluye enlaces a los 20 modelos y nueve plantillas. La sesión de Canarias de 2022 sigue sin plantilla verificada. Solo se habilita la corrección automática cuando la clave está vinculada a los dos modelos concretos y a su plantilla. Se han cargado las dos claves de 2026.
 

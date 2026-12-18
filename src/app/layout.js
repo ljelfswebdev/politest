@@ -1,3 +1,4 @@
+import { brand } from "@/lib/brand";
 import StyleRegistry from "@/components/ui/StyleRegistry";
 import Script from "next/script";
 import localFont from "next/font/local";
@@ -11,8 +12,8 @@ const dm = localFont({
 });
 export const metadata = {
   metadataBase: new URL(siteUrl()),
-  title: { default: "Politest", template: "%s | Politest" },
-  openGraph: { siteName: "Politest", locale: "es_ES" },
+  title: { default: brand, template: "%s | " + brand },
+  openGraph: { siteName: brand, locale: "es_ES" },
 };
 // Apply the saved choice before the first paint, including hard navigations
 // into the practice player. The only input is the local light/dark preference.

@@ -55,7 +55,7 @@ export function check(q, value) {
         normalized(arranged(q, value), { ignorePunctuation: true }),
     );
   if (
-    ["translation", "correction"].includes(q.type) &&
+    (["translation", "correction"].includes(q.type) || (q.type === "gap" && q.ignorePunctuation)) &&
     !q.caseSensitive &&
     q.ignorePunctuation !== false
   )

@@ -1,5 +1,6 @@
 "use client";
 
+import { brand } from "@/lib/brand";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { request } from "@/lib/client";
@@ -23,7 +24,7 @@ const empty = {
   title: "",
   excerpt: "",
   body: "",
-  author: "Equipo Politest",
+  author: "Equipo " + brand,
   category: "estudio",
   exam: "general",
   art: "planner",

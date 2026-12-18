@@ -2,6 +2,8 @@ process.env.POLITEST_DISABLE_EXTERNAL = "1";
 import { MockedResponse } from "next/dist/server/lib/mock-request.js";
 import { IncomingMessage } from "node:http";
 import { Socket } from "node:net";
+import { publicMenus } from "../src/lib/admin/structure.js";
+import { formats } from "../src/lib/learning/exercises.js";
 import { snapshotData } from "../tests/fixtures.js";
 import { testStore } from "../tests/adapter.js";
 import next from "next";
@@ -162,6 +164,15 @@ try {
     "registro",
   ])
     assert.ok(menu.includes('href="/' + link + '"'), link);
+  const { header, mobile } = publicMenus(snapshot.fields.general, snapshot.fields.menus);
+  for (const [links, area] of [
+    [header, "desktop-links"],
+    [mobile, "mobile-links"],
+  ]) {
+    const groups = new Set(links.map((item) => item.group).filter(Boolean));
+    const rendered = home.body.match(new RegExp('<details name="' + area + '"', "g")) || [];
+    assert.equal(rendered.length, groups.size);
+  }
   const plusTopic = snapshot.items.g05.live;
   assert.equal(plusTopic.access, "plus");
   async function checkPlusTopic(allowed) {
@@ -249,6 +260,11 @@ try {
     }
     if (exam) {
       assert.doesNotMatch(response.body, /Cambridge|Aptis|Policía Nacional|Inglés A2/i, path);
+      if (path === "/practicar/question-tags" && snapshot.fields.studio) {
+        for (const label of Object.values(formats))
+          assert.ok(response.body.includes("<strong>" + label + "</strong>"), label);
+        assert.doesNotMatch(response.body, /gc05-practice-|gc05-v2-/);
+      }
       if (path === "/examenes-guardia-civil-pdf") {
         for (const row of exam.sessions)
           for (const pdf of [row.paperA, row.paperB, row.keyPdf].filter(Boolean))
@@ -311,7 +327,7 @@ try {
     jar.set("politest_consent", "allow");
     assert.equal((await api("marketing/event", event)).recorded, false);
     jar.set("politest_campaign", "allow");
-    assert.equal((await api("marketing/event", event)).recorded, true);
+    // Consent alone cannot activate tracking while marketing is disabled.
     assert.equal((await api("marketing/event", event)).recorded, false);
     jar.delete("politest_consent");
     jar.delete("politest_campaign");

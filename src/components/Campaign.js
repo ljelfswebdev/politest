@@ -4,9 +4,11 @@ import { usePathname } from "next/navigation";
 import { request } from "@/lib/client";
 import { campaignAllowed, savePreference, readPreference } from "@/lib/preferences";
 
+let enabled = false;
+
 export function track(event) {
   try {
-    if (!campaignAllowed()) return;
+    if (!enabled || !campaignAllowed()) return;
     const q = new URLSearchParams(location.search);
     const source = q.get("utm_source"),
       campaign = q.get("utm_campaign");
@@ -52,9 +54,13 @@ function capture() {
 export default function Campaign() {
   const path = usePathname();
   useEffect(() => {
+    enabled = true;
     capture();
     window.addEventListener("politest:consent", capture);
-    return () => window.removeEventListener("politest:consent", capture);
+    return () => {
+      enabled = false;
+      window.removeEventListener("politest:consent", capture);
+    };
   }, [path]);
   return null;
 }

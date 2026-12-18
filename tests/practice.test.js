@@ -10,6 +10,8 @@ function baseline(data = testData()) {
 }
 import { validateQuestion } from "../src/lib/admin/validation.js";
 import {
+  sentence,
+  usesPatterns,
   practiceRound,
   difficulties,
   roundCount,
@@ -161,7 +163,7 @@ function solve(q, pack) {
   }
   return q.answer || q.accepted[0];
 }
-test("all 60 topic banks, every level and all 48,000 playable answer keys", () => {
+test("every generated practice bank, level, card and playable answer key", () => {
   const en = new Set(),
     es = new Set(),
     ids = new Set();
@@ -170,11 +172,20 @@ test("all 60 topic banks, every level and all 48,000 playable answer keys", () =
   const lessons = Object.values(data.doc.items).filter(
     (i) => i.live?.kind === "lesson" && data.byHash.get(i.live.hash).patterns,
   );
-  assert.equal(lessons.length, 60);
-  assert.equal(lessons.filter((i) => i.live.access === "free").length, 18);
+  const exam = lessons.filter((i) => i.live.level === "Examen");
+  assert.equal(lessons.length - exam.length, 60);
+  assert.equal(
+    lessons.filter((i) => i.live.access === "free" && i.live.level !== "Examen").length,
+    18,
+  );
+  if (snapshot.fields.studio) {
+    assert.equal(exam.length, 20);
+    assert.equal(exam.filter((i) => i.live.access === "free").length, 6);
+  }
   for (const item of lessons) {
     const pack = data.byHash.get(item.live.hash);
     for (const type of Object.keys(formats)) {
+      if (!usesPatterns(pack, type)) continue;
       const used = new Set();
       for (const stage of difficulties)
         for (let round = 0; round < roundCount(stage); round++) {
@@ -226,9 +237,9 @@ test("all 60 topic banks, every level and all 48,000 playable answer keys", () =
         }
     }
   }
-  assert.equal(en.size, 94200);
-  assert.equal(es.size, 94200);
-  assert.equal(ids.size, 48000);
+  assert.equal(en.size, 94200 + exam.length * 1470);
+  assert.equal(es.size, en.size);
+  assert.equal(ids.size, 48000 + exam.length * 700);
 });
 
 test("fresh sets, opt-in review, access and feedback timing", async () => {
@@ -420,4 +431,20 @@ test("word order uses the editor's accepted alternatives and only offers buildab
   const order = tiles.map((_, i) => i);
   order[2] = slots + q.decoys.indexOf("beside");
   assert.ok(check({ ...q, tiles: [...tiles, ...q.decoys], slots }, order.join(",")));
+});
+
+test("Spanish articles contract only after a whole preposition", () => {
+  const pattern = {
+    terms: [["el objeto", "object"]],
+    frame: "___ @",
+    forms: ["A", "B", "C"],
+    es: "Compraría @ de el catálogo y volvería a el taller.",
+  };
+  assert.equal(sentence(pattern, 0).es, "Compraría el objeto del catálogo y volvería al taller.");
+});
+
+test("a gap accepts a contracted auxiliary without dropping negation", () => {
+  const question = { type: "gap", accepted: ["did not find"], ignorePunctuation: true };
+  assert.ok(check(question, "didn’t find"));
+  assert.equal(check(question, "did find"), false);
 });

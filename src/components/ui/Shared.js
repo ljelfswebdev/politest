@@ -1,3 +1,5 @@
+import Image from "next/image";
+import { brand } from "@/lib/brand";
 import Link from "../SiteLink";
 import Icon from "./Icon";
 import MotionSection from "./MotionSection";
@@ -37,19 +39,13 @@ export function Brand({ light = false }) {
   return (
     <Link
       href="/"
-      aria-label="Politest · Inicio"
-      className="inline-flex shrink-0 items-center gap-2 max-[355px]:gap-1 max-[355px]:text-[1.55rem] max-[355px]:[&_svg]:w-7 text-[1.85rem] leading-none font-[850] tracking-[-0.065em] sm:text-[2.05rem]"
+      aria-label={brand + " · Inicio"}
+      className="inline-flex shrink-0 items-center gap-2 text-[1.85rem] leading-none font-[850] tracking-[-0.065em] sm:text-[2.05rem]"
     >
-      <svg aria-hidden="true" width="37" height="41" viewBox="0 0 40 44" fill="none">
-        <path
-          className={light ? "fill-white" : "fill-brand"}
-          d="M20 1 38 7v11c0 11-7 19-18 25C9 37 2 29 2 18V7Z"
-        />
-        <path className={light ? "fill-night" : "fill-white"} d="m9 19 4-4 6 6L31 9l4 4-16 16z" />
-        <path className="fill-tertiary" d="m12 27 7 7 9-9-2 6-7 7-5-5z" />
-      </svg>
+      <Image src="/icon.svg" alt="" width={38} height={38} unoptimized className="size-[1.16em]" />
       <span>
-        Poli<span className={light ? "text-tertiary" : "text-secondary"}>test</span>
+        {brand.slice(0, -2)}
+        <span className={light ? "text-tertiary" : "text-secondary"}>{brand.slice(-2)}</span>
       </span>
     </Link>
   );

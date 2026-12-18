@@ -1,3 +1,4 @@
+import { brand } from "./lib/brand.js";
 import { NextResponse } from "next/server.js";
 import { getAdminPath } from "./lib/admin-path.js";
 import {
@@ -45,7 +46,7 @@ export async function proxy(request) {
     return privateResponse(
       new Response("Inicia sesión para ver este sitio privado.", {
         status: 401,
-        headers: { "WWW-Authenticate": 'Basic realm="Politest", charset="UTF-8"' },
+        headers: { "WWW-Authenticate": `Basic realm="${brand}", charset="UTF-8"` },
       }),
     );
   }

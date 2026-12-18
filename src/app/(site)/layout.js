@@ -1,6 +1,7 @@
+import { marketingActive } from "@/lib/marketing/control";
 import Campaign from "@/components/Campaign";
 import CookiePreferences from "@/components/CookiePreferences";
-import { publicMenus } from "@/lib/admin/structure";
+import { groupLinks, publicMenus } from "@/lib/admin/structure";
 import { siteFields } from "@/lib/admin/site";
 import { TimerProvider } from "@/components/account/StudyTimer";
 import Header from "@/components/Header";
@@ -8,17 +9,18 @@ import Link, { NavigationProvider } from "@/components/SiteLink";
 import { Brand } from "@/components/ui/Shared";
 import { session } from "@/lib/auth";
 export default async function Site({ children }) {
-  const [{ user }, { general, menus, cookieBanner, studio }] = await Promise.all([
+  const [{ user }, { general, menus, cookieBanner, studio }, marketing] = await Promise.all([
     session(),
     siteFields(),
+    marketingActive(),
   ]);
   const { header, mobile, footer } = publicMenus(general, menus);
   return (
     <TimerProvider>
       <NavigationProvider>
-        <Campaign />
+        {marketing && <Campaign />}
         <div className="site-frame flex flex-col">
-          <Header signedIn={!!user} nav={header} mobileLinks={mobile} />
+          <Header signedIn={!!user} nav={groupLinks(header)} mobileLinks={groupLinks(mobile)} />
           <main id="contenido" className="grow">
             {children}
           </main>

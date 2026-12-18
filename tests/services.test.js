@@ -17,7 +17,7 @@ import { store } from "../src/lib/db.js";
 
 const email = {
   RESEND_API_KEY: "fake-key",
-  RESEND_FROM_EMAIL: "Politest <sender@example.test>",
+  RESEND_FROM_EMAIL: "ClaveGC <sender@example.test>",
   CONTACT_RECIPIENT_EMAIL: "help@example.test",
 };
 const cloud = {
@@ -48,7 +48,7 @@ test("Resend request uses the configured sender with a private key, SMTP still a
     from: email.RESEND_FROM_EMAIL,
     to: [sample.to],
     reply_to: "support@example.test",
-    subject: "Politest · Verificación",
+    subject: "ClaveGC · Verificación",
     text: sample.text,
   });
   await assert.rejects(deliver({ ...sample, to: "test\nBcc: extra@example.test" }, email, send), {

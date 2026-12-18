@@ -1,3 +1,4 @@
+import { brand } from "@/lib/brand";
 import { mailReady } from "@/lib/mail";
 import { notFound } from "next/navigation";
 import Link from "@/components/SiteLink";
@@ -25,7 +26,7 @@ const titleFor = (page, f) =>
 export async function generateMetadata({ params }) {
   const { page } = await params;
   return {
-    title: titleFor(page, await siteFields()) || "Politest",
+    title: titleFor(page, await siteFields()) || brand,
     robots: { index: !Object.hasOwn(auth, page) },
     referrer: Object.hasOwn(auth, page) ? "no-referrer" : undefined,
     alternates: { canonical: "/" + page },
@@ -52,7 +53,7 @@ export default async function Page({ params, searchParams }) {
   const email = process.env.SUPPORT_EMAIL;
   return (
     <Section layout="mx-auto grid max-w-[820px] gap-6">
-      <Label>Politest</Label>
+      <Label>{brand}</Label>
       <h1>{titleFor(page, settings)}</h1>
       <div className="panel grid gap-6">
         {page === "preguntas-frecuentes" ? (

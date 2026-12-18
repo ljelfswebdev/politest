@@ -54,6 +54,8 @@ En producción configura el dominio HTTPS, correo y Cloudinary. Usa `npm run che
 
 ## Marketing
 
+El marketing permanece apagado por defecto. Sin `POLITEST_MARKETING=enabled` se pueden preparar borradores y descargar piezas, pero no se ejecutan tareas, solicitudes de IA, medición ni envíos de marketing, incluidos los de prueba. La baja de recordatorios sigue disponible. Para una futura activación hacen falta también el entorno de producción, el cron configurado y las tareas habilitadas y sin pausa en el panel.
+
 El calendario de trabajo se conserva en MongoDB. Los registros de producción y de pruebas usan colecciones distintas. Los cambios en las piezas se guardan como borradores. Las descargas de PNG y MP4 se realizan en el servidor con las fuentes del proyecto. La integración con Instagram no está configurada. Revisa las piezas y publícalas manualmente.
 
 La tarea diaria usa `GET /api/marketing/daily` con `Authorization: Bearer` y el valor de `CRON_SECRET`. Vercel la programa a las 07:15 UTC. La fecha de trabajo se calcula en Madrid. Las tareas requieren entorno de producción y activación en Marketing. El calendario propone un tema y una pieza por día. Si se repite el disparo se conserva la primera ejecución. Revisa los estados de error antes de reanudar la tarea.

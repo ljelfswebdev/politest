@@ -1,4 +1,4 @@
-# Guía del equipo de Politest
+# Guía del equipo de ClaveGC
 
 ## Portada y páginas
 
@@ -34,7 +34,13 @@ En **Students / Alumnos** busca el correo del alumno. Selecciona **Plus · Full 
 
 El rol de administrador permite editar y previsualizar los temas en **Lessons → Preview**. En las páginas de alumnos se comprueba el plan. Prueba un cambio con el panel y la cuenta de alumno en dos perfiles de navegador distintos. Publica el cambio con **Save access** y recarga la lección en la ventana del alumno. La sesión sigue activa. Las cuentas locales con correo de ejemplo bajo `@example.test` se quedan sin verificar y no reciben correos en desarrollo.
 
+## Agrupar enlaces
+
+En **Menús**, escribe el mismo texto en **Desplegable** para los enlaces que deban compartir un grupo. El primer enlace del grupo determina su posición. Deja el campo vacío para mostrar un enlace directo. La cabecera y el menú móvil se configuran por separado. El pie siempre muestra los enlaces sin agrupar.
+
 ## Preparar la práctica
+
+Las unidades de examen conservan sus preguntas de cuatro opciones y la explicación de cada alternativa. En **Temario → Banco de práctica** puedes editar los otros siete formatos. Cada unidad usa diez estructuras con dieciséis contextos y diez términos por estructura. Comprueba la concordancia, los distractores y el diálogo tras cambiar el vocabulario.
 
 En Páginas puedes cambiar las tarjetas, su nivel de acceso, las variantes de diagnóstico, los textos del plan de estudio, las plantillas verificadas y el refuerzo gratuito. Mantén los identificadores de tarjeta y pregunta para conservar los vínculos con los apuntes. Antes de publicar una clave, coteja las dos series de 21 respuestas con la plantilla enlazada. Si hay anulaciones hay que adaptar el cálculo antes de activar esa sesión.
 

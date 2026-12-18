@@ -10,7 +10,7 @@ import { saveSite } from "../src/lib/admin/site.js";
 import { describe } from "../src/lib/admin/catalogue.js";
 import { exportContent, restoreContent, validateBackup } from "../src/lib/admin/backup.js";
 import { editionPlan, editionDigest } from "../src/lib/admin/edition.js";
-import { validatePaper } from "../src/lib/admin/validation.js";
+import { validateLesson, validatePaper } from "../src/lib/admin/validation.js";
 
 const admin = { role: "admin", _id: "admin" };
 const opt = (_, i) => ({ id: "k" + i, text: "dummy-" + i, reason: "private-" + i });
@@ -49,7 +49,7 @@ function examCopy() {
   };
 }
 
-async function buildFixture(annulled = 0) {
+async function buildFixture(annulled = 0, withPractice = false) {
   const source = await exportContent(admin);
   const lesson = source.revisions.find((r) => r.pack.kind === "lesson").pack;
   const route = { ...source.revisions.find((r) => r.pack.kind === "route").pack, id: examRoute };
@@ -83,7 +83,7 @@ async function buildFixture(annulled = 0) {
   };
   const units = ["unit-a", "unit-b", "unit-c"].map((id) => {
     const unit = structuredClone(lesson);
-    delete unit.patterns;
+    if (!withPractice) delete unit.patterns;
     delete unit.drills;
     const ids = new Map(unit.questions.map((q, i) => [q.id, id + "-q" + i]));
     unit.topic = {
@@ -303,4 +303,32 @@ test("publishing a reviewed edition preserves old revisions, drafts, recipients 
   assert.equal((await t.get("site", "main")).formRecipients.sample, "inbox@example.test");
   assert.deepEqual((await t.get("audit", result.audit)).before.fields, site.fields);
   await assert.rejects(publishEdition(connection, data, true), { status: 409 });
+});
+
+test("exam practice restores eight formats and preserves scored four-option items", async () => {
+  const { data, route } = await buildFixture(0, true);
+  const item = data.items["unit-a"].live;
+  assert.equal(item.formats.length, 8);
+  const actor = "guest:practice";
+  for (const format of item.formats) {
+    const input = { mode: "focus", topic: item.id, format, stage: "easy" };
+    const game = await start(input, actor);
+    assert.equal(game.questions.length, 10);
+    assert.ok(game.questions.every((q) => q.type === format));
+    assert.doesNotMatch(
+      JSON.stringify(game.questions),
+      /"(feedback|accepted|answer|reason|pairs|groups|turns)":/,
+    );
+    if (format === "single") {
+      assert.ok(game.questions.every((q) => q.options.length === 4));
+      const saved = await owned(game.id, actor);
+      assert.ok(saved.questions.every((q) => q.options.every((option) => option.reason)));
+    }
+    await assert.rejects(start({ ...input, topic: "unit-c" }, actor), { status: 403 });
+  }
+  const backup = await exportContent(admin);
+  const unit = backup.revisions.find((r) => r.key === item.id).pack;
+  assert.deepEqual(unit.patterns, data.revisions.find((r) => r.key === item.id).pack.patterns);
+  delete unit.patterns[0].variants;
+  assert.throws(() => validateLesson(unit, [route]), /patterns.variants/);
 });

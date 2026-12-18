@@ -117,6 +117,11 @@ export function MenuEditor({ value, change, en }) {
           ? "Use a page path such as /contacto or a full HTTPS link. Assign a new menu to a location above to display it."
           : "Usa una ruta como /contacto o un enlace HTTPS completo. Asigna el menú a una ubicación para mostrarlo."}
       </p>
+      <p className="text-sm text-muted">
+        {en
+          ? "Use the same dropdown name to group links in the header and mobile menu. Footer links always appear separately."
+          : "Escribe el mismo nombre de desplegable para agrupar enlaces en la cabecera y el móvil. El pie siempre muestra los enlaces por separado."}
+      </p>
       <div className="grid min-w-0 gap-3">
         {menu.links.map((row, i) => {
           const edit = (patch) =>
@@ -124,7 +129,7 @@ export function MenuEditor({ value, change, en }) {
           return (
             <div
               key={id + i}
-              className="grid min-w-0 items-end gap-3 rounded-xl border border-line p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1.3fr_auto]"
+              className="grid min-w-0 items-end gap-3 rounded-xl border border-line p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1.2fr_1fr_auto]"
             >
               <Field
                 label={(en ? "Label" : "Etiqueta") + " " + (i + 1)}
@@ -135,6 +140,11 @@ export function MenuEditor({ value, change, en }) {
                 label={en ? "Destination" : "Destino"}
                 value={row.link}
                 change={(link) => edit({ link })}
+              />
+              <Field
+                label={en ? "Dropdown (optional)" : "Desplegable (opcional)"}
+                value={row.group || ""}
+                change={(group) => edit({ group })}
               />
               <RowButtons
                 rows={menu.links}

@@ -1,3 +1,4 @@
+import { brand } from "@/lib/brand";
 import { endpoint, json } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
 import { history } from "@/lib/learning/attempts";
@@ -21,7 +22,7 @@ export const GET = endpoint(async ({ user, request }) => {
       },
       200,
       {
-        "Content-Disposition": 'attachment; filename="politest.json"',
+        "Content-Disposition": `attachment; filename="${brand}.json"`,
       },
     );
   }

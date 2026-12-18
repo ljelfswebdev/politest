@@ -55,7 +55,8 @@ export function validateMenus(input) {
       const label = plain(l?.label, row + ".label", 65);
       const link = plain(l.link, row + ".link", 500);
       ensure(menuLink(link), row + ".link");
-      return { label, link };
+      const group = plain(l.group ?? "", row + ".group", 45, false);
+      return group ? { label, link, group } : { label, link };
     });
     return { id, name, links };
   });
@@ -182,4 +183,23 @@ export function menuEditorData(fields) {
     locations: { header: "header", mobile: "mobile", footer: "footer" },
     items: Object.entries(menus).map(([id, links]) => ({ id, name: id, links })),
   };
+}
+
+// A group occupies the position of its first link. Keep the stored list flat for the footer.
+export function groupLinks(links) {
+  const entries = [];
+  const groups = new Map();
+  for (const row of links) {
+    if (!row.group) {
+      entries.push(row);
+      continue;
+    }
+    if (!groups.has(row.group)) {
+      const group = { label: row.group, children: [] };
+      groups.set(row.group, group);
+      entries.push(group);
+    }
+    groups.get(row.group).children.push(row);
+  }
+  return entries;
 }

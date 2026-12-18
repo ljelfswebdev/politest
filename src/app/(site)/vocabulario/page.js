@@ -10,7 +10,10 @@ export async function generateMetadata() {
   return { title: c.vocabulary, description: c.intro, alternates: { canonical: "/vocabulario" } };
 }
 export default async function Page() {
-  const [{ studio: c, vocabulary }, { user }] = await Promise.all([siteFields(), session()]);
+  const [{ studio: c, vocabulary, pricing }, { user }] = await Promise.all([
+    siteFields(),
+    session(),
+  ]);
   if (!c || !vocabulary) notFound();
   const decks = vocabulary.filter((deck) => permitted(deck, user));
   return (
@@ -33,7 +36,7 @@ export default async function Page() {
             {c.deck} · {decks.length} / {vocabulary.length}
           </strong>
           <Action href="/precios" size="small">
-            Politest Plus
+            {pricing.plusTitle}
           </Action>
         </div>
       )}

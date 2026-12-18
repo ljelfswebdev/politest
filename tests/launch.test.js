@@ -59,6 +59,7 @@ const email = {
 const env = {
   VERCEL_ENV: "production",
   CRON_SECRET: "fixture",
+  POLITEST_MARKETING: "enabled",
   POLITEST_MARKETING_OPENAI_KEY: "fixture",
   AUTH_SECRET: "a".repeat(36),
   NEXT_PUBLIC_SITE_URL: "https://example.test",
@@ -270,6 +271,8 @@ test("campaign events deduplicate without recording student IDs, tokens or respo
     token: "a".repeat(36),
     answers: "private",
   };
+  assert.equal((await signal(input, env, now)).recorded, false);
+  await configure(admin, { action: "toggle", enabled: true, revision: 0 }, env, now);
   assert.ok((await signal(input, env, now)).recorded);
   assert.ok(!(await signal(input, env, now)).recorded);
   await signal({ ...input, event: "start" }, env, now);
@@ -314,6 +317,8 @@ test("email delivery needs verified opt-in, an approved draft and a separate swi
   assert.equal(reminderFor({ ...student, verifiedAt: null }, [], 101), null);
   assert.equal((await sendReminders(live, 101, sender)).sent, 0);
   await command(admin, { action: "approve", id: email.id, version: 0 }, env, 101);
+  assert.equal((await sendReminders(live, 102, sender)).sent, 0);
+  await configure(admin, { action: "toggle", enabled: true, revision: 0 }, env, now);
   assert.equal((await sendReminders(env, 102, sender)).sent, 0);
   assert.equal((await sendReminders(live, 102, sender)).sent, 1);
   assert.equal((await sendReminders(live, 103, sender)).sent, 0);
@@ -322,4 +327,25 @@ test("email delivery needs verified opt-in, an approved draft and a separate swi
   assert.equal(await unsubscribe(token, env, 104), true);
   assert.equal(await unsubscribe(token, env, 105), false);
   assert.equal(reminderFor(await store().get("users", student._id), [], 106), null);
+});
+
+test("credentials and a previously enabled dashboard cannot bypass the marketing switch", async () => {
+  const start = { action: "toggle", enabled: true, revision: 0 };
+  const off = { ...env, POLITEST_MARKETING: undefined, POLITEST_REMINDERS: "enabled" };
+  await assert.rejects(configure(admin, start, off), { status: 409 });
+  await configure(admin, start, env, now);
+  const panel = await dashboard(admin, off, now);
+  assert.equal(panel.settings.enabled, true);
+  for (const key of ["allowed", "ai", "mail", "cron", "reminders"]) {
+    assert.equal(panel.ready[key], false);
+  }
+  assert.ok((await daily(off, now)).skipped);
+  const brief = { kind: "article", topic: "example", level: "basic" };
+  await assert.rejects(
+    suggest(brief, off, now, () => assert.fail("external request")),
+    {
+      status: 409,
+    },
+  );
+  assert.equal(counters(await control(off), now).spent, 0);
 });

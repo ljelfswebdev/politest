@@ -1,3 +1,4 @@
+import { brand } from "@/lib/brand";
 import StructuredData from "@/components/StructuredData";
 import Link from "@/components/SiteLink";
 import HomeBanner from "@/components/HomeBanner";
@@ -48,7 +49,7 @@ export default async function Home() {
       <StructuredData
         type="WebSite"
         path="/"
-        name="Politest"
+        name={brand}
         description={settings.general.description}
       />
       <HomeBanner
