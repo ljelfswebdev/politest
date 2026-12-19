@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { endpoint } from "../src/lib/api.js";
 import {
   readLimitedJson,
   clientAddress,
@@ -32,6 +33,13 @@ function request(body, headers = {}) {
     body,
   });
 }
+test("static API routes receive an empty params object when Next.js omits it", async () => {
+  const handler = endpoint(({ params }) => ({ params }), { anonymous: true });
+  const response = await handler(request("{}"), {});
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { params: {} });
+});
+
 test("bounded UTF-8 JSON and same-origin requests", async () => {
   const r = request('{"nombre":"Ángela"}', { "x-forwarded-for": "127.0.0.1, 127.0.0.2" });
   assertTrustedMutation(r);

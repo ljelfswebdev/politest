@@ -635,6 +635,9 @@ try {
     for (const [name, value] of cookies) jar.set(name, value);
   };
   switchSession(staffJar);
+  // Exercise the static marketing route even when the fixture has no campaign cards.
+  const pauseMarketing = { action: "pause", paused: true, revision: 0 };
+  assert.equal((await api("admin/marketing", pauseMarketing)).ok, true);
   if (studio) {
     for (const p of [
       "marketing",

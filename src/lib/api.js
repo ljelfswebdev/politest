@@ -31,7 +31,8 @@ export function endpoint(
         if (!rate.allowed) return rateLimitResponse(rate);
       }
       const body = read ? {} : await readLimitedJson(request, size);
-      const params = await context.params;
+      // Next.js omits params on static routes such as /api/admin/marketing.
+      const params = (await context.params) ?? {};
       const who = anonymous ? {} : await session();
       const value = await fn({ ...who, params, body, request });
       return value instanceof Response ? value : json(value);
