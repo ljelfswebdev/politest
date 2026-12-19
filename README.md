@@ -57,7 +57,7 @@ Conserva el JSON fuera del proyecto. Contiene las soluciones. No incluye las cue
 | Imágenes | Se incluyen la portada y la secuencia ilustrada en WebP. En Portada y en Blog se pueden subir imágenes a `politest/portada` con las credenciales de Cloudinary. El preset es opcional. No utilices esta función para audio privado ni para contenido restringido. |
 | Previsualización | `SITE_ACCESS_REQUIRED=1` y `SITE_ACCESS_SHA256` con el SHA-256 hexadecimal de usuario, dos puntos y contraseña. La vista previa de Vercel requiere ese control. El webhook lleva su propia firma y la tarea de conciliación exige un token. |
 | Marketing | Apagado por defecto. Consulta los controles de activación en [Operaciones](docs/OPERACIONES.md#marketing). |
-| Planes | Gratis y Plus por 3,99 € al mes. El precio es informativo y el acceso se asigna en Alumnos. Cobros desactivados. |
+| Planes | Gratis y Plus por 4,99 € al mes. El precio es informativo y el acceso se asigna en Alumnos. Cobros desactivados. |
 
 Para desarrollo conserva la dirección local. En producción configura `NEXT_PUBLIC_SITE_URL` con el origen HTTPS público. Si falta o sigue apuntando a localhost, el servidor de Vercel utiliza `VERCEL_PROJECT_PRODUCTION_URL`. En las vistas previas utiliza `VERCEL_URL` para generar enlaces del propio despliegue. Comprueba las [variables de sistema de Vercel](https://vercel.com/docs/environment-variables/system-environment-variables).
 

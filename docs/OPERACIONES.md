@@ -48,7 +48,7 @@ El servidor valida los campos y guarda la consulta antes de intentar el envío. 
 
 ## Lanzamiento sin cobros
 
-El acceso Plus se asigna en Alumnos. El precio previsto es de 3,99 € al mes. Los endpoints de cobro, portal, eventos y conciliación están deshabilitados aunque existan claves de una instalación anterior. El formulario de interés recoge solicitudes con consentimiento. No se crea una suscripción.
+El acceso Plus se asigna en Alumnos. El precio previsto es de 4,99 € al mes. Los endpoints de cobro, portal, eventos y conciliación están deshabilitados aunque existan claves de una instalación anterior. El formulario de interés recoge solicitudes con consentimiento. No se crea una suscripción.
 
 En producción configura el dominio HTTPS, correo y Cloudinary. Usa `npm run check:launch` con el entorno que quieras comprobar. El comando no envía correos, no sube archivos y no modifica registros. Comprueba la entrega en un buzón controlado y una subida de prueba por separado. Confirma que el aviso legal contiene los datos del titular correcto antes de la apertura.
 

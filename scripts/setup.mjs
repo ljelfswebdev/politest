@@ -10,6 +10,7 @@ import { requiresSiteAccess } from "../src/lib/preview-access.js";
 import { createUser } from "../src/lib/auth.js";
 import { databaseStatus } from "../src/lib/database-status.js";
 import { getAdminPath } from "../src/lib/admin-path.js";
+import { price } from "../src/lib/learning/constants.js";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
 const operation = process.argv[2],
@@ -102,7 +103,7 @@ async function run() {
           posts.length < 15
         )
           blockers.push("Edición de lanzamiento");
-        if (fields.pricing?.monthlyPrice !== "3,99 €") blockers.push("Precio de Plus");
+        if (fields.pricing?.monthlyPrice !== price) blockers.push("Precio de Plus");
         for (const f of fields.forms.items) {
           if (!(
             site.formRecipients?.[f.id] ||

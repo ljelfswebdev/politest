@@ -251,6 +251,10 @@ try {
   ]) {
     const response = await visit(path);
     assert.equal(response.status, 200);
+    if (path === "/precios") {
+      assert.match(response.body, />0 €<\/strong>/);
+      assert.match(response.body, />4,99 €<\/strong>/);
+    }
     if (path.startsWith("/blog?tema")) {
       assert.match(
         response.body,
@@ -308,7 +312,6 @@ try {
       for (const k of snapshot.fields.answerKeys) assert.ok(!view.body.includes(k.modelA), path);
       assert.ok(!view.body.includes(snapshot.fields.campaign[0].altText));
     }
-    assert.ok((await visit("/precios")).body.includes("3,99"));
     const key = snapshot.fields.answerKeys[0];
     const result = await api("exam/mark", {
       keyPdf: key.keyPdf,
@@ -418,6 +421,9 @@ try {
   ]) {
     const accountPage = await visit("/mi-cuenta" + key);
     assert.equal(accountPage.status, 200);
+    if (key === "/suscripcion") {
+      assert.match(accountPage.body, /4,99 €/);
+    }
     if (key === "/perfil") {
       assert.match(accountPage.body, /Cambiar contraseña/);
       assert.match(accountPage.body, /name="currentPassword"/);
@@ -742,7 +748,7 @@ try {
   assert.match(benefit.body, /Plus de cortesía/);
   assert.doesNotMatch(
     benefit.body,
-    /Periodo pagado|Acceso hasta el|3,99|tierChange|billing\/checkout/,
+    /Periodo pagado|Acceso hasta el|\d+,\d{2} €|tierChange|billing\/checkout/,
   );
   assert.match((await visit("/precios")).body, /Ver mi acceso/);
   assert.match((await visit("/practicar")).body, /Solo temas Plus/);
