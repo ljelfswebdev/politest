@@ -6,10 +6,57 @@ import { siteDocument, siteFields, saveSite } from "../src/lib/admin/site.js";
 import { restoreContent, exportContent, validateBackup } from "../src/lib/admin/backup.js";
 import { catalogue, revision } from "../src/lib/admin/catalogue.js";
 import { start } from "../src/lib/learning/attempts.js";
+import { billingPeriods } from "../src/lib/billing/periods.js";
 const admin = { role: "admin", _id: "test-admin" };
 const visitor = { role: "student", _id: "test-student" };
 beforeEach(() => {
   globalThis.__politestTestAdapter = testStore({ posts: true });
+});
+
+test("Plus periods upgrade monthly pricing and preserve savings across export and restore", async () => {
+  const { fields, v } = await siteDocument();
+  assert.equal(billingPeriods(fields.pricing).length, 1);
+  const pricing = {
+    ...fields.pricing,
+    monthlyPrice: "4,99 €",
+    quarterlyPrice: "12,99 €",
+    annualPrice: "39,99 €",
+    billingPeriod: "Period",
+    monthlyLabel: "Month",
+    quarterlyLabel: "Quarter",
+    annualLabel: "Year",
+    bestPrice: "Best",
+    savingsLabel: "Save {amount} ({percent})",
+    monthlyEquivalent: "{price}/mo",
+    savingsBasis: "Compared with monthly",
+  };
+  const save = (patch) =>
+    saveSite(admin, { version: v, changes: { pricing: { ...pricing, ...patch } } });
+  for (const patch of [
+    { quarterlyPrice: "14,97 €" },
+    { annualPrice: "51,96 €" },
+    { annualPrice: "39.99 €" },
+    { bestPrice: "" },
+    { savingsLabel: "Save {amount}" },
+    { monthlyEquivalent: "{wrong}" },
+  ]) {
+    await assert.rejects(save(patch), { status: 422 });
+  }
+  await save({});
+  const backup = await exportContent(admin);
+  const invalid = structuredClone(backup);
+  delete invalid.fields.pricing.quarterlyPrice;
+  assert.throws(() => validateBackup(invalid));
+  globalThis.__politestTestAdapter = testStore({ empty: true });
+  await restoreContent(backup);
+  const restored = (await siteFields()).pricing;
+  assert.deepEqual(restored, pricing);
+  const [, quarter, year] = billingPeriods(restored);
+  assert.equal(quarter.savings, "Save 1,98 € (13,2 %)");
+  assert.equal(quarter.equivalent, "4,33 €/mo");
+  assert.equal(year.savings, "Save 19,89 € (33,2 %)");
+  assert.equal(year.equivalent, "3,33 €/mo");
+  assert.equal(billingPeriods({ ...restored, annualPrice: "36,00 €" })[2].equivalent, "3,00 €/mo");
 });
 
 test("independent audience content, shared page settings and conflicting writes", async () => {

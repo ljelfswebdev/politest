@@ -1,4 +1,5 @@
 import { RequestError } from "../request-error.js";
+import { cents, periodFields } from "../billing/periods.js";
 import { validateExamQuestion } from "./validation.js";
 import { coachingLabels, studioLabels } from "./studio-labels.js";
 
@@ -49,7 +50,33 @@ export function validateDraft(d) {
     d.id,
   );
 }
+function validatePeriods(pricing) {
+  const keys = Object.keys(periodFields);
+  if (!pricing || !keys.some((key) => Object.hasOwn(pricing, key))) return;
+  for (const key of keys) {
+    requireValid(clean(pricing[key], 100), "pricing." + key);
+  }
+  const month = cents(pricing.monthlyPrice);
+  const quarter = cents(pricing.quarterlyPrice);
+  const year = cents(pricing.annualPrice);
+  requireValid(month > 0, "pricing.monthlyPrice");
+  requireValid(quarter > month && quarter < 3 * month, "pricing.quarterlyPrice");
+  requireValid(year > quarter && year < 4 * quarter, "pricing.annualPrice");
+  for (const [key, tokens] of [
+    ["savingsLabel", ["{amount}", "{percent}"]],
+    ["monthlyEquivalent", ["{price}"]],
+  ]) {
+    let template = pricing[key];
+    for (const token of tokens) {
+      requireValid(template.includes(token), "pricing." + key);
+      template = template.replace(token, "");
+    }
+    requireValid(!/[{}]/.test(template), "pricing." + key);
+  }
+}
+
 export function validateStudio({ fields }) {
+  validatePeriods(fields.pricing);
   if (!fields.studio) return;
   const { studio, vocabulary, diagnostics, pricing, exam, answerKeys, campaign, reinforcement } =
     fields;

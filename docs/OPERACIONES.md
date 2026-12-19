@@ -50,7 +50,11 @@ El servidor valida los campos y guarda la consulta antes de intentar el envío. 
 
 ## Lanzamiento sin cobros
 
-El acceso Plus se asigna en Alumnos. El precio previsto es de 4,99 € al mes. Los endpoints de cobro, portal, eventos y conciliación están deshabilitados aunque existan claves de una instalación anterior. El formulario de interés recoge solicitudes con consentimiento. No se crea una suscripción.
+El acceso Plus se asigna en Alumnos. Los precios previstos son 4,99 € por un mes, 12,99 € por tres meses y 39,99 € por un año. Los endpoints de cobro, portal, eventos y conciliación están deshabilitados aunque existan claves de una instalación anterior. El formulario de interés recoge solicitudes con consentimiento. No se crea una suscripción.
+
+En **Páginas → Planes y precios** se editan los importes totales y las etiquetas. El ahorro se calcula frente a la cuota mensual durante el mismo periodo. El año debe costar menos que cuatro trimestres y el trimestre menos que tres meses por separado. La comprobación de lanzamiento contrasta los tres importes con las tarifas del servidor.
+
+Las claves de precio de Stripe son `STRIPE_PRICE_ID` para un mes, `STRIPE_QUARTERLY_PRICE_ID` para tres meses y `STRIPE_ANNUAL_PRICE_ID` para un año. Deben corresponder a tarifas distintas del mismo producto en euros. Configurarlas no activa los cobros.
 
 En producción configura el dominio HTTPS, correo y Cloudinary. Usa `npm run check:launch` con el entorno que quieras comprobar. El comando no envía correos, no sube archivos y no modifica registros. Comprueba la entrega en un buzón controlado y una subida de prueba por separado. Confirma que el aviso legal contiene los datos del titular correcto antes de la apertura.
 

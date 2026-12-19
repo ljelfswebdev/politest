@@ -1,14 +1,34 @@
 import { fee } from "../learning/constants.js";
+import { plusTerms } from "./periods.js";
 export { fee };
+
+export function termForPrice(id, config = process.env) {
+  if (!id) return undefined;
+  const matches = plusTerms.filter((term) => config[term.priceKey] === id);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+export function matchesTerm(price, term, config = process.env) {
+  return Boolean(
+    term &&
+    termForPrice(price?.id, config) === term &&
+    config.STRIPE_PRODUCT_ID &&
+    price.product === config.STRIPE_PRODUCT_ID &&
+    price.currency === "eur" &&
+    price.unit_amount === term.amount &&
+    price.recurring?.interval === (term.months === 12 ? "year" : "month") &&
+    price.recurring.interval_count === (term.months === 12 ? 1 : term.months),
+  );
+}
+
 export function hasPaidPlus(user, now = Date.now()) {
   const b = user?.billing;
   return Boolean(
     b?.paidThrough > now &&
     b?.verified &&
-    b.price === process.env.STRIPE_PRICE_ID &&
+    termForPrice(b.price) &&
     b.product === process.env.STRIPE_PRODUCT_ID &&
     b.product &&
-    b.price &&
     b.live === !!process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_"),
   );
 }
@@ -41,37 +61,26 @@ export function permitted(item, user) {
 }
 export function paidThrough(invoice, subscription, config = process.env) {
   const item = subscription?.items?.data?.[0];
+  const term = termForPrice(item?.price?.id, config);
   if (
-    !item ||
+    !matchesTerm(item?.price, term, config) ||
+    item.quantity !== 1 ||
     subscription.items.data.length !== 1 ||
     invoice.status !== "paid" ||
     invoice.currency !== "eur" ||
-    invoice.amount_paid !== fee ||
+    invoice.amount_paid !== term.amount ||
     invoice.customer !== subscription.customer ||
     invoice.parent?.subscription_details?.subscription !== subscription.id ||
     invoice.livemode !== subscription.livemode ||
     invoice.livemode !== config.STRIPE_SECRET_KEY?.startsWith("sk_live_")
   )
     return 0;
-  const p = item.price;
-  if (
-    !config.STRIPE_PRODUCT_ID ||
-    !config.STRIPE_PRICE_ID ||
-    p.id !== config.STRIPE_PRICE_ID ||
-    p.product !== config.STRIPE_PRODUCT_ID ||
-    p.currency !== "eur" ||
-    p.unit_amount !== fee ||
-    p.recurring?.interval !== "month" ||
-    p.recurring.interval_count !== 1 ||
-    item.quantity !== 1
-  )
-    return 0;
   const line = invoice.lines?.data?.find(
     (l) =>
       l.parent?.subscription_item_details?.subscription_item === item.id &&
       !l.parent.subscription_item_details.proration &&
-      l.pricing?.price_details?.price === p.id &&
-      l.amount === fee,
+      l.pricing?.price_details?.price === item.price.id &&
+      l.amount === term.amount,
   );
   return line?.period?.end ? 1000 * line.period.end : 0;
 }

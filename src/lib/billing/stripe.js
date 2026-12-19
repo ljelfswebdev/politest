@@ -4,8 +4,17 @@ import { store, update } from "../db.js";
 import { RequestError } from "../request-error.js";
 import { mail, mailReady } from "../mail.js";
 import { siteUrl, requireUser } from "../auth.js";
-import { fmt } from "../learning/constants.js";
-import { fee, paidThrough, hasPaidPlus, tierOverride, hasSubscription } from "./access.js";
+import { fmt, monthlyPrice } from "../learning/constants.js";
+import { siteFields } from "../admin/site.js";
+import { cents, plusTerms } from "./periods.js";
+import {
+  matchesTerm,
+  termForPrice,
+  paidThrough,
+  hasPaidPlus,
+  tierOverride,
+  hasSubscription,
+} from "./access.js";
 const config = process.env;
 const url = () => siteUrl() + "/mi-cuenta/suscripcion";
 const live = () => config.STRIPE_SECRET_KEY?.startsWith("sk_live_");
@@ -51,7 +60,7 @@ function customerOk(u, c) {
       c.livemode === live(),
   );
 }
-export async function checkout(user, stripe) {
+export async function checkout(user, stripe, period = "monthly") {
   requireUser(user);
   ensure(user.verifiedAt, "Verifica tu correo antes de contratar Plus.");
   ensure(
@@ -60,17 +69,14 @@ export async function checkout(user, stripe) {
   );
   ensure(!hasPaidPlus(user), "Ya tienes Plus.");
   const client = stripe || (await stripeClient());
-  const p = await client.prices.retrieve(config.STRIPE_PRICE_ID);
+  const term = plusTerms.find((item) => item.period === period);
+  ensure(term && config[term.priceKey]);
+  const { pricing } = await siteFields();
+  const displayed = period === "monthly" ? monthlyPrice(pricing) : pricing[period + "Price"];
+  ensure(cents(displayed) === term.amount);
+  const p = await client.prices.retrieve(config[term.priceKey]);
   ensure(
-    p.active &&
-      p.id === config.STRIPE_PRICE_ID &&
-      p.product === config.STRIPE_PRODUCT_ID &&
-      p.currency === "eur" &&
-      p.unit_amount === fee &&
-      p.recurring?.interval === "month" &&
-      p.recurring.interval_count === 1 &&
-      p.livemode === live() &&
-      p.tax_behavior !== "exclusive",
+    p.active && matchesTerm(p, term) && p.livemode === live() && p.tax_behavior !== "exclusive",
   );
   let u = await update("users", user._id, (v) => {
     const b = v.billing || {};
@@ -115,7 +121,7 @@ export async function checkout(user, stripe) {
       success_url: url() + "?pago=pendiente",
       cancel_url: url() + "?pago=volver",
     },
-    { idempotencyKey: "politest-" + u.billing.checkoutKey },
+    { idempotencyKey: "politest-" + u.billing.checkoutKey + "-" + p.id },
   );
   ensure(session.livemode === live());
   const destination = stripeUrl(session.url, "checkout.stripe.com");
@@ -191,6 +197,14 @@ export async function reconcile(user, client) {
     limit: 5,
   });
   const through = Math.max(0, ...invoices.data.map((i) => paidThrough(i, s)));
+  const item = s.items?.data?.[0];
+  const priceId = item?.price?.id;
+  const samePlan =
+    b.subscription === s.id &&
+    b.price === priceId &&
+    matchesTerm(item?.price, termForPrice(priceId)) &&
+    s.items.data.length === 1 &&
+    item.quantity === 1;
   const verified = through > 0;
   if (verified && pending && s.id !== b.subscription) pending = null;
   const billing = {
@@ -199,16 +213,11 @@ export async function reconcile(user, client) {
     checkoutKey: pending ? b.checkoutKey : null,
     subscription: s.id,
     status: s.status,
-    price: config.STRIPE_PRICE_ID,
+    price: priceId,
     product: config.STRIPE_PRODUCT_ID,
     live: s.livemode,
-    verified:
-      verified ||
-      (b.subscription === s.id &&
-        b.verified &&
-        b.product === config.STRIPE_PRODUCT_ID &&
-        b.price === config.STRIPE_PRICE_ID),
-    paidThrough: Math.max(b.subscription === s.id ? b.paidThrough || 0 : 0, through),
+    verified: verified || (samePlan && b.verified && b.product === config.STRIPE_PRODUCT_ID),
+    paidThrough: Math.max(samePlan ? b.paidThrough || 0 : 0, through),
     ending: s.cancel_at_period_end || s.status === "canceled",
     checked: Date.now(),
   };

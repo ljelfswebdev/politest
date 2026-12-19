@@ -47,6 +47,8 @@ beforeEach(async () => {
   globalThis.__politestTestAdapter = testStore();
   Object.assign(process.env, {
     STRIPE_PRICE_ID: price.id,
+    STRIPE_QUARTERLY_PRICE_ID: "price_quarter",
+    STRIPE_ANNUAL_PRICE_ID: "price_year",
     STRIPE_PRODUCT_ID: price.product,
     STRIPE_SECRET_KEY: "sk_test_fixture",
     SMTP_URL: "",
@@ -96,6 +98,59 @@ test("only a paid recurring line with the exact product, price, mode, currency a
   assert.equal(paidThrough(invoice, sub, { ...process.env, STRIPE_PRICE_ID: "wrong" }), 0);
   assert.equal(paidThrough(invoice, sub, { ...process.env, STRIPE_PRODUCT_ID: "wrong" }), 0);
 });
+for (const [period, id, amount, interval, count] of [
+  ["quarterly", "price_quarter", 1299, "month", 3],
+  ["annual", "price_year", 3999, "year", 1],
+]) {
+  test(
+    period + " checkout and renewal require the correct price, amount and interval",
+    async () => {
+      const site = await store().get("site", "main");
+      Object.assign(site.fields.pricing, { quarterlyPrice: "12,99 €", annualPrice: "39,99 €" });
+      await store().save("site", site, site.v);
+      const selected = {
+        ...price,
+        id,
+        unit_amount: amount,
+        recurring: { interval, interval_count: count },
+      };
+      const subscription = structuredClone(sub);
+      subscription.items.data[0].price = selected;
+      const paid = structuredClone(invoice);
+      paid.amount_paid = amount;
+      paid.lines.data[0].amount = amount;
+      paid.lines.data[0].pricing.price_details.price = id;
+      assert.equal(paidThrough(paid, subscription), (now + 86400) * 1000);
+      assert.equal(paidThrough({ ...paid, amount_paid: 499 }, subscription), 0);
+      await assert.rejects(checkout(user, client, period), { status: 409 });
+      client.prices.retrieve = async () => ({ ...selected, recurring: price.recurring });
+      await assert.rejects(checkout(user, client, period), { status: 409 });
+      client.prices.retrieve = async (key) => {
+        assert.equal(key, id);
+        return selected;
+      };
+      client.checkout.sessions.create = async (payload) => {
+        assert.deepEqual(payload.line_items, [{ price: id, quantity: 1 }]);
+        return { id: "cs", url: "https://checkout.stripe.com/test", livemode: false };
+      };
+      client.subscriptions.retrieve = async () => subscription;
+      client.invoices.list = async () => ({ data: [paid] });
+      await checkout(user, client, period);
+      const active = await reconcile(await store().get("users", user._id), client);
+      assert.equal(active.billing.price, id);
+      assert.ok(hasPlus(active));
+    },
+  );
+}
+
+test("checkout rejects unknown periods and mismatches with the displayed price", async () => {
+  await assert.rejects(checkout(user, client, "weekly"), { status: 409 });
+  const site = await store().get("site", "main");
+  site.fields.pricing.monthlyPrice = "6,99 €";
+  await store().save("site", site, site.v);
+  await assert.rejects(checkout(user, client), { status: 409 });
+});
+
 test("verified accounts only, concurrent checkout, no access on redirect, event replay, cancellation and expiry", async () => {
   await assert.rejects(checkout({ ...user, verifiedAt: null }, client));
   const starts = await Promise.allSettled([checkout(user, client), checkout(user, client)]);

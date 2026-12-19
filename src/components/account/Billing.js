@@ -1,4 +1,5 @@
-import { fmt, monthlyPrice } from "@/lib/learning/constants";
+import { fmt } from "@/lib/learning/constants";
+import PlusPrices from "../PlusPrices";
 import { hasPlus, hasPaidPlus, tierOverride } from "@/lib/billing/access";
 import { Action, Tag } from "../ui/Shared";
 
@@ -24,10 +25,11 @@ export default function Billing({ user, pricing }) {
         !plus && (
           <>
             <p>{pricing.freeDetails}</p>
-            <h3 className="h4">
-              {pricing.plusTitle} · {monthlyPrice(pricing)}/mes
-            </h3>
-            <p>{pricing.plusDetails}</p>
+            <div className="grid w-full max-w-xl min-w-0 gap-4 rounded-panel bg-navy p-4 text-white sm:p-6">
+              <h3 className="h4">{pricing.plusTitle}</h3>
+              <PlusPrices pricing={pricing} />
+              <p className="body-small text-cloud">{pricing.plusDetails}</p>
+            </div>
           </>
         )
       )}

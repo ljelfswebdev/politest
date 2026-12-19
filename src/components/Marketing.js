@@ -3,7 +3,7 @@ import Icon from "./ui/Icon";
 import FaqItem from "./ui/FaqItem";
 import { Action, Label, Section, IconTile, Tag } from "./ui/Shared";
 import { hasPlus, tierOverride } from "@/lib/billing/access";
-import { monthlyPrice } from "@/lib/learning/constants";
+import PlusPrices from "./PlusPrices";
 export function Comparison({ profiles }) {
   if (profiles.length === 1)
     return (
@@ -78,25 +78,28 @@ export function Plans({ data, user, compact = false }) {
     settings: { pricing: c },
   } = data;
   return (
-    <div className="mx-auto grid w-full max-w-[960px] gap-6 md:grid-cols-2">
+    <div className="mx-auto grid w-full max-w-[1000px] items-start gap-6 md:grid-cols-[0.85fr_1.15fr]">
       {[false, true].map((paid) => {
         const ts = lessons.filter((t) => paid || t.access === "free"),
           ps = papers.filter((p) => paid || p.access === "free");
         const Heading = compact ? "h3" : "h2";
         return (
-          <div
+          <article
             key={String(paid)}
             className={
               paid
-                ? "motion-card grid gap-6 rounded-panel bg-navy p-7 text-white md:p-9"
-                : "panel grid gap-6 p-7 md:p-9"
+                ? "motion-card grid min-w-0 gap-5 rounded-panel bg-navy p-5 text-white lg:p-8"
+                : "panel grid gap-5 p-5 lg:p-8"
             }
           >
             <Heading className="h4">{paid ? c.plusTitle : c.freeTitle}</Heading>
-            <p>
-              <strong className="h2">{paid ? monthlyPrice(c) : "0 €"}</strong>
-              {paid && " / mes"}
-            </p>
+            {paid ? (
+              <PlusPrices pricing={c} />
+            ) : (
+              <p>
+                <strong className="h2">0 €</strong>
+              </p>
+            )}
             <ul className="grid gap-3">
               {[
                 c.lessonCount.replace("{n}", ts.length),
@@ -149,7 +152,7 @@ export function Plans({ data, user, compact = false }) {
                       : c.interestButton || c.plusButton}
               </Action>
             </div>
-          </div>
+          </article>
         );
       })}
     </div>

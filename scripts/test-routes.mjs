@@ -24,6 +24,17 @@ process.env.SMTP_URL = "";
 process.env.FORM_NOTIFICATION_EMAIL = "forms@example.test";
 process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
 const snapshot = snapshotData();
+function checkPlusPrices(html) {
+  assert.match(html, />4,99 €<\/strong>/);
+  if (!snapshot.fields.pricing.annualPrice) return;
+  assert.match(html, />12,99 €<\/strong>/);
+  assert.match(html, />39,99 €<\/strong>/);
+  assert.match(html, /4,33 €\/mes/);
+  assert.match(html, /3,33 €\/mes/);
+  assert.match(html, /1,98 € \(13,2 %\)/);
+  assert.match(html, /19,89 € \(33,2 %\)/);
+  assert.ok(html.includes(snapshot.fields.pricing.bestPrice));
+}
 globalThis.__politestTestAdapter = testStore({ posts: true, snapshot });
 const exam = snapshot.fields.exam;
 const paper = Object.values(snapshot.items)
@@ -156,6 +167,7 @@ async function visit(url, data, method = data ? "POST" : "GET") {
 try {
   const home = await visit("/");
   assert.equal(home.status, 200);
+  if (snapshot.fields.homepage.showPlans) checkPlusPrices(home.body);
   assert.ok(home.body.includes(snapshot.fields.guest.primary));
   const head = home.body.split("</head>")[0];
   assert.match(head, /<meta name="description" content="[^"]+"/);
@@ -264,7 +276,7 @@ try {
     assert.equal(response.status, 200);
     if (path === "/precios") {
       assert.match(response.body, />0 €<\/strong>/);
-      assert.match(response.body, />4,99 €<\/strong>/);
+      checkPlusPrices(response.body);
     }
     if (path.startsWith("/blog?tema")) {
       assert.match(
@@ -456,7 +468,7 @@ try {
     const accountPage = await visit("/mi-cuenta" + key);
     assert.equal(accountPage.status, 200);
     if (key === "/suscripcion") {
-      assert.match(accountPage.body, /4,99 €/);
+      checkPlusPrices(accountPage.body);
     }
     if (key === "/perfil") {
       assert.match(accountPage.body, /Cambiar contraseña/);

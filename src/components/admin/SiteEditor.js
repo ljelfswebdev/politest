@@ -6,6 +6,7 @@ import { useLanguage } from "../ui/Language";
 import CoverField from "./CoverField";
 import HomeBanner from "../HomeBanner";
 import { request } from "@/lib/client";
+import { addPeriodFields, periodFields } from "@/lib/billing/periods";
 import { formats } from "@/lib/learning/exercises";
 import Tabs from "./Tabs";
 import { MenuEditor, FormsEditor } from "./CollectionEditors";
@@ -49,6 +50,7 @@ const labels = {
   freeTitle: ["Free plan heading", "Título del plan gratuito"],
   plusButton: ["Plus button", "Botón de Plus"],
   monthlyPrice: ["Monthly display price in euros", "Precio mensual en euros"],
+  ...periodFields,
   interestLink: ["Plus interest form URL", "URL del formulario de interés en Plus"],
   interestButton: ["Plus interest button", "Botón de interés en Plus"],
   plusDetails: ["Plus details", "Detalles de Plus"],
@@ -583,6 +585,15 @@ export default function SiteEditor({
             <EditValue field={active} value={state[active]} change={change} en={en} />
           ) : (
             <>
+              {active === "pricing" && !Object.hasOwn(state.pricing, "annualPrice") && (
+                <button
+                  className="btn btn-primary-outline justify-self-start"
+                  type="button"
+                  onClick={() => change(addPeriodFields(state.pricing))}
+                >
+                  {en ? "Add three-month and annual prices" : "Añadir precios trimestral y anual"}
+                </button>
+              )}
               {active === "instructions" && (
                 <p className="rounded-xl bg-tint p-4 text-sm">
                   {en

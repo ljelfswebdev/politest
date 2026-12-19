@@ -8,7 +8,7 @@ export const POST = endpoint(
   async ({ user, params, body }) => {
     if (!paymentsEnabled) throw new RequestError("Pagos desactivados.", 409);
     requireVerified(user);
-    if (params.action === "checkout") return checkout(user);
+    if (params.action === "checkout") return checkout(user, undefined, body.period);
     if (params.action === "portal") return portal(user, body.cancel === true);
     if (params.action === "status") {
       const u = user.billing?.customer ? await reconcile(user, await stripeClient()) : user;

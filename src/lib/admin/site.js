@@ -1,5 +1,6 @@
 import { coachingLabels } from "./studio-labels.js";
 import { validateStudio } from "./quality.js";
+import { addPeriodFields } from "../billing/periods.js";
 import { validateExam, validateSiteExam } from "./exam.js";
 import { structure, validateRecipients, ensure } from "./structure.js";
 import { cache } from "react";
@@ -145,6 +146,9 @@ export async function saveSite(user, { version, changes }) {
     const diagnostic = section === "diagnostic";
     ensure(diagnostic || Object.hasOwn(site.fields, section), section);
     let original = diagnostic ? site.diagnostic : site.fields[section];
+    if (section === "pricing" && input?.annualPrice && !original.annualPrice) {
+      original = addPeriodFields(original);
+    }
     // An older edition can opt into the complete set of editor-defined controls.
     if (section === "studio" && input?.retryFive && !original.retryFive) {
       original = {
