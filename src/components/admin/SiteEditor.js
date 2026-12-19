@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import SelectField from "../ui/SelectField";
 import { useLanguage } from "../ui/Language";
@@ -10,9 +10,11 @@ import { formats } from "@/lib/learning/exercises";
 import Tabs from "./Tabs";
 import { MenuEditor, FormsEditor } from "./CollectionEditors";
 
-import { studioLabels } from "@/lib/admin/studio-labels";
+import { coachingLabels, studioLabels } from "@/lib/admin/studio-labels";
 import { examLabels, emptySession } from "@/lib/admin/exam-labels";
+const ObjectiveChoices = createContext({});
 const labels = {
+  objective: ["Practice objective", "Objetivo del repaso"],
   ...examLabels,
   reinforcement: ["Free follow-up lessons", "Refuerzo gratuito por unidad"],
   answerKeys: ["Verified keys, questions 1–21", "Plantillas verificadas, preguntas 1–21"],
@@ -308,10 +310,11 @@ const fixed = new Set([
   "cards",
 ]);
 function EditorGrid({ value, change, en }) {
+  const choices = useContext(ObjectiveChoices)[value.topicId];
   return (
     <div className="grid min-w-0 gap-4">
       {Object.entries(value)
-        .filter(([key]) => !fixed.has(key))
+        .filter(([key]) => !fixed.has(key) || (key === "objective" && choices))
         .map(([key, v]) => (
           <EditValue
             key={key}
@@ -320,9 +323,11 @@ function EditorGrid({ value, change, en }) {
             value={v}
             change={(x) => change({ ...value, [key]: x })}
             choices={
-              key === "answer" && value.options
-                ? Object.fromEntries(value.options.map((o) => [o.id, o.text]))
-                : undefined
+              key === "objective"
+                ? choices
+                : key === "answer" && value.options
+                  ? Object.fromEntries(value.options.map((o) => [o.id, o.text]))
+                  : undefined
             }
           />
         ))}
@@ -400,7 +405,14 @@ function BannerEditor({ value, member, change, en, ready, busy, diagnosticPage }
     </div>
   );
 }
-export default function SiteEditor({ initial, version, ready, listing, diagnosticPage }) {
+export default function SiteEditor({
+  objectives = {},
+  initial,
+  version,
+  ready,
+  listing,
+  diagnosticPage,
+}) {
   const { lang, t } = useLanguage(),
     en = lang === "en",
     router = useRouter();
@@ -468,98 +480,120 @@ export default function SiteEditor({ initial, version, ready, listing, diagnosti
         className="grid min-w-0 gap-4"
         inert={busy || upload}
       >
-        {active === "studio" ? (
-          Object.entries(state.studio).map(([key, v]) => (
-            <EditValue
-              key={key}
-              field={key}
-              label={studioLabels[key]?.[en ? 0 : 1] || caption(key, en)}
-              en={en}
-              value={v}
-              change={(x) => change({ ...state.studio, [key]: x })}
-            />
-          ))
-        ) : ["diagnostics", "vocabulary"].includes(active) ? (
-          <>
-            <SelectField
-              label={caption(active, en)}
-              value={part}
-              onChange={setPart}
-              choices={Object.fromEntries(
-                state[active].map((a, i) => [i, i + 1 + " · " + (a.name || caption(active, en))]),
+        <ObjectiveChoices.Provider value={objectives}>
+          {active === "studio" ? (
+            <>
+              {!Object.hasOwn(state.studio, "retryFive") && (
+                <button
+                  type="button"
+                  className="btn btn-primary-outline"
+                  onClick={() =>
+                    change({
+                      ...state.studio,
+                      ...Object.fromEntries(Object.keys(coachingLabels).map((k) => [k, ""])),
+                    })
+                  }
+                >
+                  {en
+                    ? "Add guided practice and weekly challenges"
+                    : "Añadir práctica guiada y retos semanales"}
+                </button>
               )}
-            />
-            {active === "vocabulary" && (
-              <>
+              {Object.entries(state.studio).map(([key, v]) => (
                 <EditValue
-                  field="name"
-                  value={state[active][+part].name}
-                  change={(name) =>
-                    change(state[active].map((a, i) => (i === +part ? { ...a, name } : a)))
+                  key={key}
+                  field={key}
+                  label={
+                    (studioLabels[key] || coachingLabels[key])?.[en ? 0 : 1] || caption(key, en)
                   }
                   en={en}
+                  value={v}
+                  change={(x) => change({ ...state.studio, [key]: x })}
                 />
-                <SelectField
-                  label={en ? "Access" : "Acceso"}
-                  value={state[active][+part].access}
-                  onChange={(access) =>
-                    change(state[active].map((a, i) => (i === +part ? { ...a, access } : a)))
-                  }
-                  choices={{ free: en ? "Free" : "Gratis", plus: "Plus" }}
-                />
-              </>
-            )}
-            <EditValue
-              key={part}
-              field={active === "vocabulary" ? "cards" : "questions"}
-              label={
-                active === "vocabulary" ? (en ? "Cards" : "Tarjetas") : caption("questions", en)
-              }
-              value={active === "vocabulary" ? state[active][+part].cards : state[active][+part]}
-              change={(xs) =>
-                change(
-                  state[active].map((a, i) =>
-                    i !== +part ? a : active === "vocabulary" ? { ...a, cards: xs } : xs,
-                  ),
-                )
-              }
+              ))}
+            </>
+          ) : ["diagnostics", "vocabulary"].includes(active) ? (
+            <>
+              <SelectField
+                label={caption(active, en)}
+                value={part}
+                onChange={setPart}
+                choices={Object.fromEntries(
+                  state[active].map((a, i) => [i, i + 1 + " · " + (a.name || caption(active, en))]),
+                )}
+              />
+              {active === "vocabulary" && (
+                <>
+                  <EditValue
+                    field="name"
+                    value={state[active][+part].name}
+                    change={(name) =>
+                      change(state[active].map((a, i) => (i === +part ? { ...a, name } : a)))
+                    }
+                    en={en}
+                  />
+                  <SelectField
+                    label={en ? "Access" : "Acceso"}
+                    value={state[active][+part].access}
+                    onChange={(access) =>
+                      change(state[active].map((a, i) => (i === +part ? { ...a, access } : a)))
+                    }
+                    choices={{ free: en ? "Free" : "Gratis", plus: "Plus" }}
+                  />
+                </>
+              )}
+              <EditValue
+                key={part}
+                field={active === "vocabulary" ? "cards" : "questions"}
+                label={
+                  active === "vocabulary" ? (en ? "Cards" : "Tarjetas") : caption("questions", en)
+                }
+                value={active === "vocabulary" ? state[active][+part].cards : state[active][+part]}
+                change={(xs) =>
+                  change(
+                    state[active].map((a, i) =>
+                      i !== +part ? a : active === "vocabulary" ? { ...a, cards: xs } : xs,
+                    ),
+                  )
+                }
+                en={en}
+              />
+            </>
+          ) : active === "menus" ? (
+            <MenuEditor value={state.menus} change={change} en={en} />
+          ) : active === "forms" ? (
+            <FormsEditor value={state.forms} change={change} en={en} />
+          ) : listing ? (
+            <EditorGrid
+              value={state.listings[listing]}
               en={en}
+              change={(next) => change({ ...state.listings, [listing]: next })}
             />
-          </>
-        ) : active === "menus" ? (
-          <MenuEditor value={state.menus} change={change} en={en} />
-        ) : active === "forms" ? (
-          <FormsEditor value={state.forms} change={change} en={en} />
-        ) : listing ? (
-          <EditorGrid
-            value={state.listings[listing]}
-            en={en}
-            change={(next) => change({ ...state.listings, [listing]: next })}
-          />
-        ) : banner ? (
-          <BannerEditor
-            value={state[active]}
-            member={active === "member"}
-            diagnosticPage={diagnosticPage}
-            change={change}
-            en={en}
-            ready={ready}
-            busy={uploading}
-          />
-        ) : Array.isArray(state[active]) ? (
-          <EditValue field={active} value={state[active]} change={change} en={en} />
-        ) : (
-          <>
-            {active === "instructions" && (
-              <p className="rounded-xl bg-tint p-4 text-sm">
-                {en
-                  ? "The first sentence appears on the exercise card. The full text appears in the guide and during practice."
-                  : "La primera frase aparece en la tarjeta del ejercicio. El texto completo se muestra en la guía y durante la práctica."}
-              </p>
-            )}
-            <EditorGrid value={state[active]} change={change} en={en} />
-          </>
-        )}
+          ) : banner ? (
+            <BannerEditor
+              value={state[active]}
+              member={active === "member"}
+              diagnosticPage={diagnosticPage}
+              change={change}
+              en={en}
+              ready={ready}
+              busy={uploading}
+            />
+          ) : Array.isArray(state[active]) ? (
+            <EditValue field={active} value={state[active]} change={change} en={en} />
+          ) : (
+            <>
+              {active === "instructions" && (
+                <p className="rounded-xl bg-tint p-4 text-sm">
+                  {en
+                    ? "The first sentence appears on the exercise card. The full text appears in the guide and during practice."
+                    : "La primera frase aparece en la tarjeta del ejercicio. El texto completo se muestra en la guía y durante la práctica."}
+                </p>
+              )}
+              <EditorGrid value={state[active]} change={change} en={en} />
+            </>
+          )}
+        </ObjectiveChoices.Provider>
       </div>
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface py-4">
         <p role="status" className="text-sm text-muted">

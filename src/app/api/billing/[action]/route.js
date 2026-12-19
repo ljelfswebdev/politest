@@ -1,13 +1,13 @@
 import { paymentsEnabled } from "@/lib/billing/stripe";
 import { endpoint } from "@/lib/api";
-import { requireUser } from "@/lib/auth";
+import { requireVerified } from "@/lib/auth";
 import { checkout, portal, reconcile, stripeClient } from "@/lib/billing/stripe";
 import { hasPaidPlus } from "@/lib/billing/access";
 import { RequestError } from "@/lib/request-error";
 export const POST = endpoint(
   async ({ user, params, body }) => {
     if (!paymentsEnabled) throw new RequestError("Pagos desactivados.", 409);
-    requireUser(user);
+    requireVerified(user);
     if (params.action === "checkout") return checkout(user);
     if (params.action === "portal") return portal(user, body.cancel === true);
     if (params.action === "status") {

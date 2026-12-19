@@ -1,3 +1,4 @@
+import { alertOwner } from "../security-events.js";
 import { randomUUID } from "node:crypto";
 import { store, update } from "../db.js";
 import { RequestError } from "../request-error.js";
@@ -36,6 +37,11 @@ export async function stripeClient() {
     maxNetworkRetries: 2,
     timeout: 10000,
   });
+}
+function stripeUrl(value, host) {
+  const url = URL.canParse(value) && new URL(value);
+  ensure(url && url.origin === "https://" + host && !url.username && !url.password);
+  return url.href;
 }
 function customerOk(u, c) {
   ensure(
@@ -111,12 +117,13 @@ export async function checkout(user, stripe) {
     },
     { idempotencyKey: "politest-" + u.billing.checkoutKey },
   );
-  ensure(session.url && session.livemode === live());
+  ensure(session.livemode === live());
+  const destination = stripeUrl(session.url, "checkout.stripe.com");
   await update("users", u._id, (v) => ({
     ...v,
     billing: { ...v.billing, lock: 0, pending: session.id },
   }));
-  return { url: session.url };
+  return { url: destination };
 }
 export async function portal(user, cancel) {
   requireUser(user);
@@ -145,7 +152,7 @@ export async function portal(user, cancel) {
         }
       : {}),
   });
-  return { url: session.url };
+  return { url: stripeUrl(session.url, "billing.stripe.com") };
 }
 export async function reconcile(user, client) {
   const b = user.billing;
@@ -254,7 +261,10 @@ export async function billingEvent(event, client) {
           await db.save("notifications", { _id: obj.id, created: Date.now() });
         }
       }
-      if (event.type.startsWith("charge.")) row.requiresReview = true;
+      if (event.type.startsWith("charge.")) {
+        row.requiresReview = true;
+        await alertOwner("stripe_charge_review");
+      }
     }
     await db.save("events", { ...row, status: "done" }, row.v);
   } catch (e) {

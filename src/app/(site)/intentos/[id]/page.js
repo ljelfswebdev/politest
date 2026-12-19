@@ -8,7 +8,7 @@ import Player from "@/components/learning/Player";
 import { Section, Empty } from "@/components/ui/Shared";
 export const metadata = { title: "Tu intento", robots: { index: false, follow: false } };
 export default async function Page({ params }) {
-  const [{ id }, { owner, user }, { instructions, exam }] = await Promise.all([
+  const [{ id }, { owner, user }, { instructions, exam, studio }] = await Promise.all([
     params,
     session(),
     siteFields(),
@@ -35,6 +35,7 @@ export default async function Page({ params }) {
       logged={!!user}
       instructions={instructions}
       exam={exam?.player}
+      copy={studio}
     />
   );
 }

@@ -1,3 +1,4 @@
+import NextPractice from "@/components/learning/NextPractice";
 import { PersonalNote } from "@/components/account/StudyActions";
 import { redirect, notFound } from "next/navigation";
 import Link from "@/components/SiteLink";
@@ -57,8 +58,12 @@ export default async function Page({ params, searchParams }) {
   ];
   const filter = filters.find((f) => f[0] === review) || filters[0];
   const groups = [...new Set(counted.map((q) => q.group || q.slug))];
+  const coached =
+    access &&
+    studio?.retryFive &&
+    ["diagnostic", "paper", "mixed", "retry", "lesson", "focus", "quick"].includes(a.mode);
   const priorities = new Map();
-  if (access && studio && ["paper", "diagnostic"].includes(a.mode)) {
+  if (!coached && access && studio && ["paper", "diagnostic"].includes(a.mode)) {
     for (const q of counted) {
       if (priorities.size === 3) break;
       if (correction(q, a.answers[q.id]).correct) continue;
@@ -114,10 +119,11 @@ export default async function Page({ params, searchParams }) {
           {a.repeat ? " · Con repeticiones" : ""}
           {s.review > 0 && " · " + s.review + " tareas de autoevaluación"}
         </p>
+        {coached && <NextPractice attempt={a} user={user} copy={studio} />}
         {!user && (
           <div className="flex flex-wrap items-center justify-between gap-5 border-t border-white/20 pt-5">
             <p>Guarda el resultado y continúa en cualquier dispositivo.</p>
-            <Action href={"/registro?next=/resultados/" + id} variant="gold">
+            <Action href={"/registro?next=/resultados/" + id} variant={coached ? "light" : "gold"}>
               Guardar mi progreso
             </Action>
           </div>
@@ -234,7 +240,7 @@ export default async function Page({ params, searchParams }) {
           {!a.questions.some(filter[2]) && <p className="panel">No hay preguntas en este grupo.</p>}
           {a.questions.map((q, i) => {
             if (!filter[2](q)) return null;
-            const c = correction(q, a.answers[q.id]);
+            const c = correction(q, a.answers[q.id], a.discarded?.[q.id]);
             return (
               <article className="panel grid gap-4 scroll-mt-28" id={"q-" + q.id} key={q.id}>
                 <Tag tone={c.correct === null ? "grey" : c.correct ? "green" : "red"}>
@@ -267,7 +273,7 @@ export default async function Page({ params, searchParams }) {
                 <h3 className="h5" lang={promptLang(q)}>
                   {q.prompt}
                 </h3>
-                <Feedback review c={c} />
+                <Feedback review c={c} copy={studio} hinted={!!a.assisted?.[q.id]} />
                 {c.checklist && (
                   <Checklist
                     attempt={id}

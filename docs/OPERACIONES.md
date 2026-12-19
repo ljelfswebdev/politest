@@ -2,37 +2,39 @@
 
 ## Rutas de la aplicación
 
-| URL | Uso |
-| --- | --- |
-| `/`, `/requisitos`, `/examenes-guardia-civil-pdf`, `/precios` | Portada, reglas, archivo de modelos y planes |
-| `/blog`, `/blog/[slug]`, `/como-practicar` | Artículos publicados y guía de ejercicios |
-| `/diagnostico`, `/gramatica`, `/gramatica/[slug]` | Diagnóstico y lecciones |
-| `/practicar`, `/practicar/[id]`, `/simulacros`, `/simulacros/[slug]` | Inicio y recuperación de práctica |
-| `/intentos/[id]`, `/resultados/[id]` | Reproductor y correcciones del titular |
-| `/mi-cuenta` | Resumen, progreso, ejercicios, simulacros, errores, guardados, suscripción y perfil |
-| `/login`, `/registro`, `/verificar`, `/recuperar`, `/restablecer` | Identidad y recuperación |
-| `/ayuda`, `/preguntas-frecuentes`, `/condiciones`, `/privacidad`, `/cookies`, `/aviso-legal` | Información y asistencia |
-| `/contacto`, `/formularios/[id]` | Contacto y formularios activos |
-| `/admin/menus`, `/admin/formularios`, `/admin/envios`, `/admin/alumnos` | Navegación, formularios, consultas privadas y acceso de alumnos |
-| `/admin/paginas`, `/admin/paginas/portada`, `/admin/blog`, `/admin/ajustes` | Banners, páginas, recursos, artículos y exportación |
-| `/admin`, `/admin/login` | Panel y acceso por correo y contraseña. El prefijo se configura mediante `ADMIN_PATH` |
+| URL                                                                                          | Uso                                                                                   |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `/`, `/requisitos`, `/examenes-guardia-civil-pdf`, `/precios`                                | Portada, reglas, archivo de modelos y planes                                          |
+| `/blog`, `/blog/[slug]`, `/como-practicar`                                                   | Artículos publicados y guía de ejercicios                                             |
+| `/diagnostico`, `/gramatica`, `/gramatica/[slug]`                                            | Diagnóstico y lecciones                                                               |
+| `/practicar`, `/practicar/[id]`, `/simulacros`, `/simulacros/[slug]`                         | Inicio y recuperación de práctica                                                     |
+| `/intentos/[id]`, `/resultados/[id]`                                                         | Reproductor y correcciones del titular                                                |
+| `/mi-cuenta`                                                                                 | Resumen, progreso, ejercicios, simulacros, errores, guardados, suscripción y perfil   |
+| `/login`, `/registro`, `/verificar`, `/recuperar`, `/restablecer`                            | Identidad y recuperación                                                              |
+| `/ayuda`, `/preguntas-frecuentes`, `/condiciones`, `/privacidad`, `/cookies`, `/aviso-legal` | Información y asistencia                                                              |
+| `/contacto`, `/formularios/[id]`                                                             | Contacto y formularios activos                                                        |
+| `/admin/menus`, `/admin/formularios`, `/admin/envios`, `/admin/alumnos`                      | Navegación, formularios, consultas privadas y acceso de alumnos                       |
+| `/admin/paginas`, `/admin/paginas/portada`, `/admin/blog`, `/admin/ajustes`                  | Banners, páginas, recursos, artículos y exportación                                   |
+| `/admin`, `/admin/login`                                                                     | Panel y acceso por correo y contraseña. El prefijo se configura mediante `ADMIN_PATH` |
 
 ## Datos
 
+Consulta [Seguridad y recuperación](SEGURIDAD.md) para revisar sesiones, secretos, alertas, copias cifradas y respuesta a incidentes.
+
 Mongoose reutiliza la conexión y restablece las promesas fallidas. Se usa el controlador MongoDB de la conexión para las colecciones y el control de versiones. Los documentos usan claves de texto y un contador `v`. El catálogo cambia de una vez mediante una actualización condicional. Un fallo puede dejar revisiones huérfanas sin exposición pública.
 
-| Colección | Datos y claves |
-| --- | --- |
-| users, sessions | Correo normalizado único, referencias de cliente y suscripción únicas cuando existen, hash de contraseña, versión de sesión, zona y objetivos. Las sesiones expiran mediante TTL. En alumnos, `tierOverride` permite fijar el acceso manual y `tierChange` identifica el último cambio, la fecha y el administrador. Los datos de facturación se mantienen por separado. |
-| attempts | Índices por titular y fecha. Se congelan las preguntas, el orden, el criterio de evaluación, las respuestas y la revisión. Los invitados tienen una ventana de recuperación de 30 días. La selección gratuita nunca caduca. |
-| site | El documento main contiene los grupos de campos, el diagnóstico privado y los destinatarios privados de cada formulario en `formRecipients`. La publicación comprueba la versión del documento. |
-| submissions | Fecha, versión del formulario, aviso de privacidad, respuestas, consentimiento, lectura y estado del correo. El índice TTL sobre `expireAt` programa el borrado al cumplir doce meses. |
-| posts | Artículos con claves de URL únicas, versiones y fecha de salida. El servidor filtra por estado y fecha. |
-| catalogues, revisions | Punteros de borrador y publicación. Revisión por SHA-256, clave estable y fecha. |
-| reports, imports, audit | Avisos por estado, cambios, usuario y revisión anterior. El puntero de auditoría del catálogo identifica la cadena confirmada. |
-| media | Imágenes públicas de portada, artículos y preguntas, clave de Cloudinary, autor y fecha. Se crea con la primera subida. |
-| events, notifications | Clave única del evento de Stripe y aviso de cobro fallido por factura. |
-| ratelimits | Ventanas de solicitudes con TTL. No se utilizan para seleccionar el catálogo. |
+| Colección               | Datos y claves                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| users, sessions         | Correo normalizado único, referencias de cliente y suscripción únicas cuando existen, hash de contraseña, versión de sesión, zona y objetivos. Las sesiones expiran mediante TTL. En alumnos, `tierOverride` permite fijar el acceso manual y `tierChange` identifica el último cambio, la fecha y el administrador. Los datos de facturación se mantienen por separado. |
+| attempts                | Índices por titular y fecha. Se congelan las preguntas, el orden, el criterio de evaluación, las respuestas y la revisión. Las sesiones de invitado duran hasta cuatro horas y los datos caducan a los 30 días. La selección gratuita nunca caduca.                                                                                                                      |
+| site                    | El documento main contiene los grupos de campos, el diagnóstico privado y los destinatarios privados de cada formulario en `formRecipients`. La publicación comprueba la versión del documento.                                                                                                                                                                          |
+| submissions             | Fecha, versión del formulario, aviso de privacidad, respuestas, consentimiento, lectura y estado del correo. El índice TTL sobre `expireAt` programa el borrado al cumplir doce meses.                                                                                                                                                                                   |
+| posts                   | Artículos con claves de URL únicas, versiones y fecha de salida. El servidor filtra por estado y fecha.                                                                                                                                                                                                                                                                  |
+| catalogues, revisions   | Punteros de borrador y publicación. Revisión por SHA-256, clave estable y fecha.                                                                                                                                                                                                                                                                                         |
+| reports, imports, audit | Avisos por estado, cambios, usuario y revisión anterior. El puntero de auditoría del catálogo identifica la cadena confirmada.                                                                                                                                                                                                                                           |
+| media                   | Imágenes públicas de portada, artículos y preguntas, clave de Cloudinary, autor y fecha. Se crea con la primera subida.                                                                                                                                                                                                                                                  |
+| events, notifications   | Clave única del evento de Stripe y aviso de cobro fallido por factura.                                                                                                                                                                                                                                                                                                   |
+| ratelimits              | Ventanas de solicitudes con TTL. No se utilizan para seleccionar el catálogo.                                                                                                                                                                                                                                                                                            |
 
 Los resúmenes se calculan desde los intentos. Se cuentan blancos en el denominador y se separan las tareas abiertas. Las nuevas sesiones guiadas incluyen diez preguntas. Los intentos antiguos por mitades se agrupan por recorrido. Las pistas excluyen el intento de la tendencia sin ayuda. El repaso se programa por objetivo a 1, 3 y 7 días. El historial de cálculo está limitado a los últimos 10.000 intentos por alumno. La exportación incluye los datos del titular y las respuestas, sin claves de corrección. A escala mayor habrá que añadir paginación por cursor y resúmenes persistentes.
 
@@ -56,11 +58,15 @@ En producción configura el dominio HTTPS, correo y Cloudinary. Usa `npm run che
 
 El marketing permanece apagado por defecto. Sin `POLITEST_MARKETING=enabled` se pueden preparar borradores y descargar piezas, pero no se ejecutan tareas, solicitudes de IA, medición ni envíos de marketing, incluidos los de prueba. La baja de recordatorios sigue disponible. Para una futura activación hacen falta también el entorno de producción, el cron configurado y las tareas habilitadas y sin pausa en el panel.
 
-El calendario de trabajo se conserva en MongoDB. Los registros de producción y de pruebas usan colecciones distintas. Los cambios en las piezas se guardan como borradores. Las descargas de PNG y MP4 se realizan en el servidor con las fuentes del proyecto. La integración con Instagram no está configurada. Revisa las piezas y publícalas manualmente.
+En producción, la variable anterior habilita la infraestructura. El interruptor del panel sigue apagado hasta que un administrador confirme el inicio. «Reanudar e iniciar» levanta la pausa y activa las tareas en una sola operación con control de revisión. Detener impide nuevas tareas. Revisa las peticiones ya iniciadas antes de reintentar un envío.
 
-La tarea diaria usa `GET /api/marketing/daily` con `Authorization: Bearer` y el valor de `CRON_SECRET`. Vercel la programa a las 07:15 UTC. La fecha de trabajo se calcula en Madrid. Las tareas requieren entorno de producción y activación en Marketing. El calendario propone un tema y una pieza por día. Si se repite el disparo se conserva la primera ejecución. Revisa los estados de error antes de reanudar la tarea.
+La tarea diaria usa `GET /api/marketing/daily` con `Authorization: Bearer` y el valor de `CRON_SECRET`. Vercel la programa a las 07:15 UTC. Se reserva una ejecución por fecha de Madrid, incluida la del inicio inmediato. Se reutilizan borradores con la misma fecha y tipo. Se preparan carruseles diarios salvo los miércoles y sábados, reservados para reels. Los miércoles y viernes se proponen artículos, con un máximo de dos por semana. El viernes se guarda un resumen. Revisa los estados de error en el historial.
 
-Los borradores opcionales con IA son manuales. Para solicitarlos se requiere una clave específica en `POLITEST_MARKETING_OPENAI_KEY` y presupuesto disponible. La reserva de cada petición es de dos céntimos de dólar. Las solicitudes sin respuesta conservan la reserva. Si el coste calculado la supera, se pausa el servicio. Comprueba la tarifa del proveedor antes de habilitarlo y limita el gasto también en la cuenta del proveedor.
+Al inicio y los lunes se buscan hasta diez entidades por tanda con fuentes web. Los lunes y jueves se preparan hasta tres seguimientos pendientes con permiso. Comprueba la fuente y el perfil antes de usar cada ficha. Registrar una entidad no autoriza el contacto. Documenta el permiso y la fecha en Colaboraciones. Revisa cada mensaje en Mensajes y confirma el envío por separado. Los códigos de entidad permiten atribución. Las comisiones y el presupuesto orientativo solo son estimaciones. No se compran anuncios, aplican descuentos ni procesan pagos desde Marketing.
+
+Utiliza una clave exclusiva con escritura en Responses en `POLITEST_MARKETING_OPENAI_KEY`. Las solicitudes incluyen el tema, los datos públicos de la entidad o el fragmento de comentario para la respuesta. Revisa los datos antes de activar el servicio. Se reservan 0,10 USD por búsqueda o 0,02 USD por otra petición, con máximos de 0,50 USD al día y 10 USD al mes. Las solicitudes sin respuesta conservan la reserva. Si el coste calculado la supera, se pausa el servicio. Comprueba las tarifas y el límite independiente del proveedor.
+
+El calendario se conserva en MongoDB. Producción y pruebas usan colecciones distintas. Descarga PNG y MP4 desde Campañas. Para publicar desde el panel se requieren una cuenta profesional de Instagram, `POLITEST_INSTAGRAM_TOKEN`, `POLITEST_INSTAGRAM_USER_ID` y acceso público a las piezas mediante enlaces temporales. Con la cuenta conectada se sincronizan métricas y comentarios. Las respuestas se revisan y publican manualmente. Aprueba cada pieza y confirma la publicación por separado. Ante un estado incierto, verifica primero el resultado en Instagram. Los artículos aprobados pasan al blog como borradores.
 
 Los recordatorios están desactivados. Para habilitarlos se necesitan `POLITEST_REMINDERS=enabled`, el servicio de correo, las tareas habilitadas y la plantilla aprobada. El correo se limita a cuentas de alumno activas y verificadas que han dado su consentimiento. La retirada del consentimiento invalida los enlaces anteriores. Ninguna de estas opciones activa pagos ni publica en redes.
 
@@ -73,4 +79,3 @@ Se requiere permiso opcional adicional para atribuir visitas, sesiones, altas y 
 - Conserva copias de seguridad de toda la base. Comprueba la restauración en una base con nombre independiente antes de modificar el origen. No elimines las revisiones de los intentos históricos.
 - Rota `AUTH_SECRET` para invalidar sesiones y enlaces existentes. Sustituye credenciales de pago y firma de forma coordinada con el endpoint correspondiente.
 - Para integrar nuevos medios privados usa identificadores de recurso y entrega firmada ligada al acceso del alumno. No guardes claves, soluciones ni archivos de evaluación privados en `public`.
-

@@ -6,5 +6,5 @@ export const POST = endpoint(
     authorize(user, "settings");
     return uploadCover(body.image, user._id);
   },
-  { size: 4250000, group: "cover", limit: 10 },
+  { size: 4250000, admin: true, group: "cover", limit: 10 },
 );

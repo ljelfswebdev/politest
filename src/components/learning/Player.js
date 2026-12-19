@@ -34,10 +34,11 @@ export function Report({ attempt, id, translation = false }) {
     </div>
   );
 }
-export default function Player({ initial, logged, instructions, exam }) {
+export default function Player({ initial, logged, instructions, exam, copy }) {
   const [a, set] = useState(initial),
     [index, select] = useState(initial.index),
     [values, change] = useState(initial.answers);
+  const [discarded, setDiscarded] = useState(initial.discarded || {});
   const [modal, show] = useState(""),
     [status, note] = useState("Guardado"),
     [failed, fail] = useState(""),
@@ -293,7 +294,27 @@ export default function Player({ initial, logged, instructions, exam }) {
               <p className="mt-2 rounded-lg bg-background p-3">{instructions[q.type]}</p>
             </details>
           )}
+          {!a.practice && copy?.checkLater && (
+            <p className="body-small text-muted">{copy.checkLater}</p>
+          )}
+          {a.repeat && copy?.repeatNotice && (
+            <p className="body-small text-muted">{copy.repeatNotice}</p>
+          )}
           <Response
+            copy={copy}
+            discarded={discarded[id] || []}
+            onDiscard={
+              a.practice && copy?.discard && !correction
+                ? (option) => {
+                    const prior = discarded[id] || [];
+                    const next = prior.includes(option)
+                      ? prior.filter((key) => key !== option)
+                      : [...prior, option];
+                    setDiscarded({ ...discarded, [id]: next });
+                    flush({ discarded: next });
+                  }
+                : undefined
+            }
             key={id}
             q={q}
             instruction={instructions[q.type]}
@@ -329,7 +350,7 @@ export default function Player({ initial, logged, instructions, exam }) {
                 Ver pista
               </button>
             ))}
-          {correction && <Feedback c={correction} />}
+          {correction && <Feedback c={correction} copy={copy} hinted={!!a.hints[id]} />}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
             <button
               className="btn btn-primary-outline"

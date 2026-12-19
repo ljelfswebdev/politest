@@ -1,3 +1,5 @@
+import { validEmail } from "@/lib/auth";
+import { getAdminPath } from "@/lib/admin-path";
 import { brand } from "@/lib/brand";
 import { manageSubmission } from "@/lib/forms";
 import { setStudentTier } from "@/lib/admin/students";
@@ -11,6 +13,17 @@ import { RequestError } from "@/lib/request-error";
 import { roles, can } from "@/lib/admin/definitions";
 export const POST = endpoint(
   async ({ user, body, params: { action } }) => {
+    if (action === "export" || action === "backup") return download(user, action, body.id);
+    if (action === "lookup") {
+      if (!can(user, "support")) authorize(user, "billing");
+      const filter = { email: validEmail(body.email) };
+      if (!can(user, "settings")) filter.role = "student";
+      const [account] = await store().list("users", filter, "created", 1, { _id: 1 });
+      return {
+        next:
+          "/" + getAdminPath() + "/alumnos?cuenta=" + encodeURIComponent(account?._id || "none"),
+      };
+    }
     if (action === "submission") return manageSubmission(user, body);
     if (action === "site") return saveSite(user, body);
     if (action === "blog") {
@@ -57,16 +70,25 @@ export const POST = endpoint(
     if (action === "tier") return setStudentTier(user, body);
     if (action === "role") {
       authorize(user, "settings");
-      if (!Object.hasOwn(roles, body.role) || body.id === user._id || body.role === "admin")
+      if (
+        typeof body.id !== "string" ||
+        !/^[\w-]{1,100}$/.test(body.id) ||
+        typeof body.role !== "string" ||
+        !Object.hasOwn(roles, body.role) ||
+        body.id === user._id ||
+        body.role === "admin"
+      )
         throw new RequestError("Rol no permitido.");
       await update("users", body.id, (u) => {
-        if (!u.verifiedAt || u.role === "admin")
+        if (!u.active || !u.verifiedAt || u.role === "admin")
           throw new RequestError(
             "Se necesita un correo verificado y una cuenta sin permisos de administración.",
           );
-        if (u.role === body.role) return u;
+        if (u.role === body.role) return null;
         // A grant belongs to the student role. It must not reappear after a staff assignment.
         delete u.tierOverride;
+        delete u.passkeys;
+        delete u.reset;
         return { ...u, role: body.role, version: u.version + 1 };
       });
       return { ok: true };
@@ -74,22 +96,29 @@ export const POST = endpoint(
     if (action !== "workflow") throw new RequestError("Operación desconocida.", 404);
     return editorial(user, body);
   },
-  { group: "admin", limit: 60, size: 7200000 },
+  { admin: true, group: "admin", limit: 60, size: 7200000 },
 );
-export const GET = endpoint(async ({ user, params, request }) => {
-  if (params.action === "site") {
-    authorize(user, "settings");
-    const { fields, v } = await siteDocument();
-    return { fields, version: v };
-  }
-  if (params.action === "backup")
+export const GET = endpoint(
+  async ({ user, params }) => {
+    if (params.action === "site") {
+      authorize(user, "settings");
+      const { fields, v } = await siteDocument();
+      return { fields, version: v };
+    }
+    throw new RequestError("Operación desconocida.", 404);
+  },
+  { admin: true, group: "admin-read", limit: 30 },
+);
+
+async function download(user, action, id) {
+  if (action === "backup")
     return json(await exportContent(user), 200, {
       "Content-Disposition": `attachment; filename="${brand}-Catalogue.json"`,
     });
   authorize(user, "edit");
-  if (params.action !== "export") throw new RequestError("Operación desconocida.", 404);
-  const { items } = await catalogue(),
-    id = new URL(request.url).searchParams.get("id");
+  const { items } = await catalogue();
+  if (id !== undefined && (typeof id !== "string" || !/^[\w-]+$/.test(id)))
+    throw new RequestError("Elige un tema.");
   let pack;
   if (id) {
     if (!Object.hasOwn(items, id)) throw new RequestError("Elige un tema.");
@@ -107,4 +136,4 @@ export const GET = endpoint(async ({ user, params, request }) => {
   return json(pack, 200, {
     "Content-Disposition": `attachment; filename="${id || "grammar-bank"}.json"`,
   });
-});
+}

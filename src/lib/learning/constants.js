@@ -43,6 +43,7 @@ export function safeNext(path, fallback = "/mi-cuenta") {
   return typeof path === "string" &&
     /^\/[a-z0-9/-]*(?:\?[^#]*)?(?:#.*)?$/i.test(path) &&
     !path.startsWith("//") &&
+    !/[\p{Cc}]/u.test(path) &&
     !/[\\\s]/.test(path)
     ? path
     : fallback;

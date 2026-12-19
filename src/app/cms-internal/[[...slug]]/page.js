@@ -1,3 +1,6 @@
+import { SessionControls, ExportButton } from "@/components/account/Security";
+import { activeSessions } from "@/lib/sessions";
+import { isStaff } from "@/lib/admin/security";
 import Marketing from "@/components/admin/Marketing";
 import { dashboard } from "@/lib/marketing/service";
 import ThemeToggle from "@/components/ui/ThemeToggle";
@@ -174,13 +177,20 @@ async function Overview({ tr, base, items, doc, user }) {
 }
 async function People({ tr, user, query, base, lang }) {
   const admin = can(user, "settings");
-  const email = String(query.email || "")
-    .trim()
-    .toLowerCase();
-  const rows = await store().list("users", email ? { email } : {}, "created", 30, {
-    password: 0,
-    reset: 0,
-    verify: 0,
+  const accountId = typeof query.cuenta === "string" ? query.cuenta : "";
+  const filter = accountId ? { _id: accountId } : {};
+  if (!admin) filter.role = "student";
+  const rows = await store().list("users", filter, "created", 30, {
+    _id: 1,
+    v: 1,
+    name: 1,
+    email: 1,
+    verifiedAt: 1,
+    role: 1,
+    active: 1,
+    tierOverride: 1,
+    ...(admin ? { tierChange: 1 } : {}),
+    ...(can(user, "billing") ? { billing: 1 } : {}),
   });
   const events = can(user, "billing") ? await store().list("events", {}, "created", 50) : [];
   return (
@@ -193,17 +203,22 @@ async function People({ tr, user, query, base, lang }) {
             )}
           </p>
         )}
-        <form className="flex flex-wrap items-end gap-3">
-          <label className="field min-w-0 flex-[1_1_240px]">
-            {tr("Correo electrónico")} <input name="email" type="email" defaultValue={email} />
+        <Form path="admin/lookup" label={tr("Buscar")}>
+          <label className="field">
+            {tr("Correo electrónico")}{" "}
+            <input
+              name="email"
+              type="email"
+              required
+              defaultValue={accountId ? rows[0]?.email || "" : ""}
+            />
           </label>
-          <button className="btn btn-primary">{tr("Buscar")}</button>
-          {email && (
-            <Link href={base + "/alumnos"} className="btn btn-primary-outline">
-              {tr("Borrar búsqueda")}
-            </Link>
-          )}
-        </form>
+        </Form>
+        {accountId && (
+          <Link href={base + "/alumnos"} className="btn btn-primary-outline">
+            {tr("Borrar búsqueda")}
+          </Link>
+        )}
       </div>
       {!rows.length && <Empty title={tr("No se han encontrado cuentas.")} />}
       {rows.map((u) => {
@@ -225,7 +240,7 @@ async function People({ tr, user, query, base, lang }) {
                   {u.email} · {u.verifiedAt ? tr("Verificado") : tr("Sin verificar")}
                 </p>
               </div>
-              {student && (
+              {student && can(user, "billing") && (
                 <Tag tone={plus ? "gold" : "blue"}>
                   {plus ? "Plus" : tr("Gratis")} ·{" "}
                   {tier === "auto" ? tr("Automático") : tr("Manual")}
@@ -369,7 +384,11 @@ export default async function Admin(props) {
 }
 async function Screen({ params, searchParams, lang }) {
   const tr = adminText(lang);
-  const [{ slug = [] }, query, { user }] = await Promise.all([params, searchParams, session()]);
+  const [{ slug = [] }, query, { user, sessionId }] = await Promise.all([
+    params,
+    searchParams,
+    session(),
+  ]);
   const [section = "", id] = slug,
     base = "/" + getAdminPath();
   const loginPage = section === "login" && slug.length === 1;
@@ -394,7 +413,7 @@ async function Screen({ params, searchParams, lang }) {
   if (loginPage) redirect(base);
   if (section === "portada" && !id) redirect(base + "/paginas/portada");
   if (
-    user.role === "student" ||
+    !isStaff(user) ||
     !Object.hasOwn(adminMenu, section) ||
     !allowedMenu(user, section) ||
     slug.length > 2
@@ -468,11 +487,7 @@ async function Screen({ params, searchParams, lang }) {
               {entry.status !== "published" && entry.live && (
                 <p>{tr("Hay una revisión anterior publicada.")}</p>
               )}
-              {edit && (
-                <a className="text-link" href={"/api/admin/export?id=" + id} download>
-                  {tr("Exportar JSON")}{" "}
-                </a>
-              )}
+              {edit && <ExportButton id={id}>{tr("Exportar JSON")} </ExportButton>}
               {edit && entry.draft.kind === "lesson" && (
                 <Action
                   href={base + "/temario/" + id + "?duplicar=1"}
@@ -511,14 +526,8 @@ async function Screen({ params, searchParams, lang }) {
         <>
           <ImportPanel />
           <div className="panel flex flex-wrap items-center gap-6">
-            <a href="/api/admin/export" download className="text-link">
-              {tr("Exportar banco de gramática")}{" "}
-            </a>
-            {template && (
-              <a href={"/api/admin/export?id=" + template} download className="text-link">
-                {tr("Plantilla de ejemplo")}{" "}
-              </a>
-            )}
+            <ExportButton>{tr("Exportar banco de gramática")} </ExportButton>
+            {template && <ExportButton id={template}>{tr("Plantilla de ejemplo")} </ExportButton>}
             {doc.lastImport && (
               <Workflow
                 action="undo"
@@ -544,13 +553,20 @@ async function Screen({ params, searchParams, lang }) {
           </div>
           <div className="flex flex-wrap gap-3">
             <Action href={base + "/paginas"}>{tr("Páginas")}</Action>
-            <a className="btn btn-primary-outline" href="/api/admin/backup" download>
-              {tr("Exportar todo el contenido")}
-            </a>
+            <ExportButton backup>{tr("Exportar todo el contenido")}</ExportButton>
           </div>
         </div>
       )}
-      {section === "ajustes" && <ChangePassword email={user.email} />}
+
+      {section === "ajustes" && (
+        <>
+          <ChangePassword email={user.email} />
+          <SessionControls
+            sessions={await activeSessions(user, sessionId)}
+            passkeys={user.passkeys?.length || 0}
+          />
+        </>
+      )}
       {section === "estilos" && (
         <div className="panel grid justify-items-start gap-5">
           <Brand />

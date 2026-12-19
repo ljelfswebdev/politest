@@ -7,9 +7,11 @@ import { TimerProvider } from "@/components/account/StudyTimer";
 import Header from "@/components/Header";
 import Link, { NavigationProvider } from "@/components/SiteLink";
 import { Brand } from "@/components/ui/Shared";
+import { SessionGuard } from "@/components/account/Security";
+import { Form } from "@/components/account/Forms";
 import { session } from "@/lib/auth";
 export default async function Site({ children }) {
-  const [{ user }, { general, menus, cookieBanner, studio }, marketing] = await Promise.all([
+  const [{ user, owner }, { general, menus, cookieBanner, studio }, marketing] = await Promise.all([
     session(),
     siteFields(),
     marketingActive(),
@@ -18,6 +20,7 @@ export default async function Site({ children }) {
   return (
     <TimerProvider>
       <NavigationProvider>
+        {owner && <SessionGuard staff={!!user && user.role !== "student"} />}
         {marketing && <Campaign />}
         <div className="site-frame flex flex-col">
           <Header signedIn={!!user} nav={groupLinks(header)} mobileLinks={groupLinks(mobile)} />
@@ -40,6 +43,11 @@ export default async function Site({ children }) {
                     ))}
                   </nav>
                 </div>
+                {!user && owner && (
+                  <div className="justify-self-start">
+                    <Form path="auth/logout" label="Cerrar sesión de invitado" variant="gold" />
+                  </div>
+                )}
                 <div className="flex flex-wrap justify-between gap-4 border-t border-white/20 pt-7 text-sm text-cloud">
                   <p>{general.footer}</p>
                   {cookieBanner && (

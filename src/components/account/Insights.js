@@ -1,3 +1,4 @@
+import WeeklyPlan from "./WeeklyPlan";
 import { stageResult } from "@/lib/learning/progress";
 import { report, dailyPlan } from "@/lib/learning/study";
 import { permitted } from "@/lib/billing/access";
@@ -50,6 +51,7 @@ export default function Insights({ data, user, history, section }) {
           initial={user.studyMinutes || 15}
           beginner={!history.some((a) => a.submitted)}
         />
+        <WeeklyPlan data={data} user={user} history={history} />
         <Offline
           copy={c}
           choices={Object.fromEntries(
@@ -123,22 +125,32 @@ export default function Insights({ data, user, history, section }) {
             {c.firstTest}
           </Link>
         )}
-        {mocks.slice(-12).map((m) => (
-          <Link
-            key={m.id}
-            href={"/resultados/" + m.id}
-            className="grid grid-cols-[1fr_64px] items-center gap-2 text-sm sm:grid-cols-[215px_1fr_70px]"
-          >
-            <span className="col-span-full sm:col-auto">{m.title}</span>
-            <span className="relative block h-3 rounded-full bg-tint">
-              <span className="absolute left-[40%] h-full w-px bg-primary" />
-              <span
-                className="block h-full rounded-full bg-secondary"
-                style={{ width: m.net * 5 + "%" }}
-              />
-            </span>
-            <strong className="text-right">{score({ net: m.net, total: 20 })}</strong>
-          </Link>
+        {mocks.length > 0 && c.compareMocks && <h3 className="h5">{c.compareMocks}</h3>}
+        {[...Map.groupBy(mocks, (m) => m.minutes)].map(([minutes, group]) => (
+          <div key={minutes} className="grid gap-3">
+            <strong>
+              {minutes ? minutes + " min" : "Sin cronómetro"} · {group.length}
+            </strong>
+            {group.slice(-12).map((m) => (
+              <Link
+                key={m.id}
+                href={"/resultados/" + m.id}
+                className="grid grid-cols-[1fr_64px] items-center gap-2 text-sm sm:grid-cols-[215px_1fr_70px]"
+              >
+                <span className="col-span-full sm:col-auto">
+                  {m.date} · {m.title}
+                </span>
+                <span className="relative block h-3 rounded-full bg-tint">
+                  <span className="absolute left-[40%] h-full w-px bg-primary" />
+                  <span
+                    className="block h-full rounded-full bg-secondary"
+                    style={{ width: m.net * 5 + "%" }}
+                  />
+                </span>
+                <strong className="text-right">{score({ net: m.net, total: 20 })}</strong>
+              </Link>
+            ))}
+          </div>
         ))}
         {plan.levels.length > 0 && (
           <>

@@ -6,7 +6,7 @@ const Example = lazy(() => import("./Example"));
 
 // The demonstration is several sections below the banner. Keep the printed
 // question in place while the interactive controls load as the user approaches.
-export default function HomeExample({ demos, instructions, children }) {
+export default function HomeExample({ type = undefined, demos, instructions, children }) {
   const root = useRef(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -29,7 +29,7 @@ export default function HomeExample({ demos, instructions, children }) {
   return (
     <div ref={root} className="min-w-0">
       <Suspense fallback={children}>
-        {ready ? <Example demos={demos} instructions={instructions} /> : children}
+        {ready ? <Example type={type} demos={demos} instructions={instructions} /> : children}
       </Suspense>
     </div>
   );

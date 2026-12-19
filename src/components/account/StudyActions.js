@@ -126,9 +126,28 @@ export function Daily({ copy: c, plan, initial, beginner }) {
                     {task.title}
                   </Link>
                 </div>
-                <Begin data={{ mode: "mixed", topic: task.id, count: Math.min(20, minutes) }} small>
-                  {c.start}
-                </Begin>
+                {c.reviewNow && task.reason === "due" && plan.dueRule?.topic === task.id ? (
+                  <Begin
+                    data={{
+                      mode: "retry",
+                      topic: task.id,
+                      objective: plan.dueRule.objective,
+                      attempt: plan.dueRule.attempt,
+                      revision: plan.dueRule.revision,
+                      count: 5,
+                    }}
+                    small
+                  >
+                    {c.reviewNow}
+                  </Begin>
+                ) : (
+                  <Begin
+                    data={{ mode: "mixed", topic: task.id, count: Math.min(20, minutes) }}
+                    small
+                  >
+                    {c.start}
+                  </Begin>
+                )}
               </div>
             );
           })}
@@ -170,5 +189,30 @@ export function Print({ label }) {
     >
       {label}
     </button>
+  );
+}
+
+export function ReviewGoal({ copy: c, initial, completed }) {
+  const { busy, save, alert } = useSave();
+  const [goal, setGoal] = useState(initial);
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <strong>
+          {c.practiceCount} · {completed}/{goal}
+        </strong>
+        <SelectField
+          label={c.weeklyReviews}
+          choices={{ 1: "1", 2: "2", 3: "3", 4: "4", 5: "5" }}
+          value={String(goal)}
+          onChange={(value) =>
+            save({ action: "weeklyGoal", goal: Number(value) }, () => setGoal(Number(value)))
+          }
+          disabled={busy}
+        />
+      </div>
+      <progress aria-label={c.practiceCount} max={goal} value={Math.min(goal, completed)} />
+      {alert}
+    </div>
   );
 }

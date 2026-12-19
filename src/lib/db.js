@@ -9,6 +9,23 @@ export function databaseName(env = process.env) {
 }
 export async function dbConnect() {
   if (!process.env.MONGODB_URI) throw Error("MONGODB_URI missing");
+  if (process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview") {
+    const uri = process.env.MONGODB_URI;
+    const params = new URLSearchParams(uri.split("?")[1]?.toLowerCase());
+    if (
+      (!uri.startsWith("mongodb+srv://") && params.get("tls") !== "true") ||
+      ["tls", "ssl"].some((key) => params.get(key) === "false") ||
+      ["tlsinsecure", "tlsallowinvalidcertificates", "tlsallowinvalidhostnames"].some(
+        (key) => params.get(key) === "true",
+      )
+    )
+      throw new Error("MongoDB requires verified TLS.");
+    if (
+      process.env.VERCEL_ENV === "preview" &&
+      !/^politest[_-]preview(?:[_-]|$)/.test(databaseName())
+    )
+      throw new Error("Use a dedicated preview database.");
+  }
   if (!state.pending) {
     state.pending = mongoose
       .connect(process.env.MONGODB_URI, { dbName: databaseName(), serverSelectionTimeoutMS: 4000 })
@@ -27,6 +44,11 @@ export async function dbConnect() {
           db.collection("attempts").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
           db.collection("sessions").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
           db.collection("sessions").createIndex({ owner: 1 }),
+          db.collection("users").createIndex({ "passkeys.id": 1 }, { unique: true, sparse: true }),
+          ...["securityEvents", "securityAlerts", "challenges", "reports"].map((name) =>
+            db.collection(name).createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
+          ),
+          db.collection("securityEvents").createIndex({ created: -1 }),
           db.collection("reports").createIndex({ status: 1, created: -1 }),
           db.collection("submissions").createIndex({ created: -1, _id: -1 }),
           db.collection("submissions").createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
@@ -71,6 +93,15 @@ export const mongoStore = {
   async get(name, id) {
     return (await collection(name)).findOne({ _id: id });
   },
+  async touchSession(id, now) {
+    const result = await (
+      await collection("sessions")
+    ).updateOne({ _id: id, expireAt: { $gt: new Date(now) } }, { $max: { lastSeen: now } });
+    return result.matchedCount === 1;
+  },
+  async consume(name, id) {
+    return (await collection(name)).findOneAndDelete({ _id: id });
+  },
   async sessionWithUser(id) {
     // Fetch current access and version on every request in a single round trip.
     return (await collection("sessions"))
@@ -105,6 +136,9 @@ export const mongoStore = {
     return (await collection(name)).deleteMany(filter);
   },
   async claim(from, owner) {
+    await (
+      await collection("reports")
+    ).updateMany({ owner: from }, { $set: { owner }, $inc: { v: 1 } });
     await (
       await collection("attempts")
     ).updateMany({ owner: from }, { $set: { owner }, $unset: { expireAt: 1 }, $inc: { v: 1 } });

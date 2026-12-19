@@ -37,11 +37,22 @@ export async function exportContent(user) {
     }),
   );
   const campaigns = site.fields.studio
-    ? await db.list(collection("drafts"), {}, "updated", 0, { history: 0 })
+    ? await db.list(collection("drafts"), {}, "updated", 0, {
+        history: 0,
+        ticket: 0,
+        expires: 0,
+        publishedId: 0,
+      })
     : [];
   return {
     format: "politest-1",
-    ...(campaigns.length ? { campaigns } : {}),
+    ...(campaigns.length
+      ? {
+          campaigns: campaigns.map((d) =>
+            ["posting", "uncertain"].includes(d.state) ? { ...d, state: "draft" } : d,
+          ),
+        }
+      : {}),
     fields: site.fields,
     diagnostic: site.diagnostic,
     items,
@@ -112,7 +123,7 @@ export function validateBackup(data) {
       if (
         d.id !== d._id ||
         !["draft", "approved", "posted", "transferred"].includes(d.state) ||
-        Object.hasOwn(d, "history")
+        ["history", "ticket", "expires", "publishedId"].some((k) => Object.hasOwn(d, k))
       )
         fail();
       if (d.source && (!URL.canParse(d.source) || !d.source.startsWith("https://"))) fail();

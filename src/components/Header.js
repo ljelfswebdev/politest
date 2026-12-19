@@ -4,6 +4,7 @@ import Link from "./SiteLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Brand, Action, Label } from "./ui/Shared";
+import { TimerDock } from "./account/StudyTimer";
 import ThemeToggle from "./ui/ThemeToggle";
 import Icon from "./ui/Icon";
 
@@ -166,7 +167,7 @@ export default function Header({ signedIn, nav, mobileLinks }) {
       if (
         y <= bar.offsetHeight ||
         dialog.open ||
-        bar.querySelector(".nav-group[open], :focus-visible")
+        bar.querySelector(".nav-group[open], .study-trigger[aria-expanded=true], :focus-visible")
       ) {
         reveal();
         return;
@@ -234,6 +235,7 @@ export default function Header({ signedIn, nav, mobileLinks }) {
             </ul>
           </nav>
           <div className="flex shrink-0 items-center gap-2 min-[72rem]:gap-4 xl:gap-6">
+            <TimerDock key={path} />
             <ThemeToggle className="theme-outside" />
             {signedIn ? (
               <Link href="/mi-cuenta" className="btn btn-primary btn-small">

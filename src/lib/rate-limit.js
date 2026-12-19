@@ -1,5 +1,4 @@
 const store = globalThis.__cmsRateLimitStore || (globalThis.__cmsRateLimitStore = new Map());
-let warned = false;
 let sharedFailureWarned = false;
 
 function prune(now) {
@@ -10,13 +9,13 @@ function prune(now) {
 
 /**
  * Fixed-window limiter backed by MongoDB in production. A custom Redis/KV
- * adapter may be supplied via globalThis.__cmsRateLimitAdapter; bounded process
- * memory is the safe availability fallback when the shared store is unavailable.
+ * adapter may be supplied via globalThis.__cmsRateLimitAdapter. A shared store
+ * failure denies requests. Bounded memory is reserved for local development and tests.
  */
 export async function rateLimit({ key, limit, windowMs }) {
   const adapter = globalThis.__cmsRateLimitAdapter;
   if (adapter?.consume) return adapter.consume({ key, limit, windowMs });
-  if (process.env.NODE_ENV === "production" && process.env.RATE_LIMIT_STORE !== "memory") {
+  if (process.env.NODE_ENV === "production" && !globalThis.__politestTestAdapter) {
     try {
       const [{ dbConnect }, { default: RateLimit }] = await Promise.all([
         import("./db.js"),
@@ -25,8 +24,9 @@ export async function rateLimit({ key, limit, windowMs }) {
       await dbConnect();
       const now = Date.now();
       const bucket = Math.floor(now / windowMs);
+      const id = `${key}:${windowMs}:${bucket}`;
       const document = await RateLimit.findByIdAndUpdate(
-        `${key}:${windowMs}:${bucket}`,
+        id,
         {
           $inc: { count: 1 },
           $setOnInsert: { expiresAt: new Date((bucket + 2) * windowMs) },
@@ -35,31 +35,25 @@ export async function rateLimit({ key, limit, windowMs }) {
       );
       return {
         allowed: document.count <= limit,
+        async release() {
+          await RateLimit.updateOne({ _id: id, count: { $gt: 0 } }, { $inc: { count: -1 } });
+        },
         remaining: Math.max(0, limit - document.count),
         retryAfter: Math.max(1, Math.ceil(((bucket + 1) * windowMs - now) / 1000)),
       };
-    } catch (error) {
+    } catch {
       if (!sharedFailureWarned) {
         sharedFailureWarned = true;
-        console.warn(
-          JSON.stringify({
-            level: "warn",
-            event: "rate_limit_shared_store_failed",
-            error: { name: error?.name || "Error", code: error?.code },
-          }),
+        const { notifySecurity } = await import("./security-events.js");
+        console.error(JSON.stringify({ level: "error", event: "rate_limit_shared_store_failed" }));
+        await notifySecurity(
+          process.env.SECURITY_ALERT_EMAIL || process.env.CONTACT_RECIPIENT_EMAIL,
+          "Error del limitador de solicitudes",
+          "Comprueba la conexión a MongoDB. Las solicitudes se han bloqueado temporalmente.",
         );
       }
+      return { allowed: false, retryAfter: 60, remaining: 0 };
     }
-  }
-  if (process.env.NODE_ENV === "production" && !warned) {
-    warned = true;
-    console.warn(
-      JSON.stringify({
-        level: "warn",
-        event: "rate_limit_memory_fallback",
-        message: "The shared rate-limit store is unavailable; using bounded process memory.",
-      }),
-    );
   }
   const now = Date.now();
   prune(now);
@@ -69,6 +63,9 @@ export async function rateLimit({ key, limit, windowMs }) {
   store.set(key, entry);
   return {
     allowed: entry.count <= limit,
+    release() {
+      entry.count = Math.max(0, entry.count - 1);
+    },
     remaining: Math.max(0, limit - entry.count),
     retryAfter: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
   };

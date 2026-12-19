@@ -1,3 +1,4 @@
+import { coachingLabels } from "./studio-labels.js";
 import { validateStudio } from "./quality.js";
 import { validateExam, validateSiteExam } from "./exam.js";
 import { structure, validateRecipients, ensure } from "./structure.js";
@@ -36,9 +37,10 @@ const optional = new Set(["eyebrow", "highlight", "ending", "benefits", "seconda
 const protectedKeys = new Set(["type", "id", "topicId", "objective", "icon", "slots"]);
 // The stored structure fixes the fields an editor can update. Never accept
 // arbitrary keys, executable markup or a remote image URL from a form.
-function checked(original, input, path, key) {
+function checked(original, input, path, key, allowObjective = false) {
   if (key === "cover") return original;
-  if (protectedKeys.has(key)) {
+  const diagnosticRule = key === "objective" && allowObjective;
+  if (protectedKeys.has(key) && !diagnosticRule) {
     ensure(input === original, path);
     return original;
   }
@@ -68,7 +70,7 @@ function checked(original, input, path, key) {
       path,
     );
     return input.map((value, i) =>
-      checked(original[i] ?? original[0], value, path + "." + (i + 1), String(i)),
+      checked(original[i] ?? original[0], value, path + "." + (i + 1), String(i), allowObjective),
     );
   }
   ensure(
@@ -81,7 +83,7 @@ function checked(original, input, path, key) {
   return Object.fromEntries(
     Object.entries(original).map(([k, v]) => {
       ensure(Object.hasOwn(input, k), path + "." + k);
-      return [k, checked(v, input[k], path + "." + k, k)];
+      return [k, checked(v, input[k], path + "." + k, k, allowObjective)];
     }),
   );
 }
@@ -142,11 +144,20 @@ export async function saveSite(user, { version, changes }) {
     }
     const diagnostic = section === "diagnostic";
     ensure(diagnostic || Object.hasOwn(site.fields, section), section);
+    let original = diagnostic ? site.diagnostic : site.fields[section];
+    // An older edition can opt into the complete set of editor-defined controls.
+    if (section === "studio" && input?.retryFive && !original.retryFive) {
+      original = {
+        ...original,
+        ...Object.fromEntries(Object.keys(coachingLabels).map((k) => [k, ""])),
+      };
+    }
     const value = checked(
-      diagnostic ? site.diagnostic : site.fields[section],
+      original,
       input,
       section,
       section,
+      !!site.fields.studio && (diagnostic || section === "diagnostics"),
     );
     if (section === "guest" || section === "member") {
       value.cover = await getCover(input.cover?.id ?? null);

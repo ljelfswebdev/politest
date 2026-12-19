@@ -34,3 +34,21 @@ export function databaseStatus(error) {
   }
   return "MongoDB no disponible · " + (error.code || error.name);
 }
+
+export async function checkApplicationAccess(connection) {
+  const { tls, tlsInsecure, tlsAllowInvalidCertificates, tlsAllowInvalidHostnames } =
+    connection.getClient().options;
+  const blockers = [];
+  if (!tls || tlsInsecure || tlsAllowInvalidCertificates || tlsAllowInvalidHostnames)
+    blockers.push("MongoDB requiere TLS con validación de certificados y servidor");
+  const { authInfo } = await connection.db.command({ connectionStatus: 1, showPrivileges: false });
+  const roles = authInfo?.authenticatedUserRoles;
+  if (
+    !roles?.length ||
+    roles.some(({ role, db }) => db !== connection.db.databaseName || role !== "readWrite")
+  )
+    blockers.push(
+      "Revisa el usuario de MongoDB y limita sus permisos a readWrite en la base de la aplicación",
+    );
+  return blockers;
+}

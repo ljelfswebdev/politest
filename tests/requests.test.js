@@ -165,7 +165,8 @@ test("forgot password sends a single-use 30 minute link with a neutral public re
     const link = new URL(inbox.at(-1).text.split("\n").at(-1));
     assert.equal(link.origin, env.NEXT_PUBLIC_SITE_URL);
     assert.equal(link.pathname, "/restablecer");
-    const token = link.searchParams.get("token");
+    assert.equal(link.search, "");
+    const token = new URLSearchParams(link.hash.slice(1)).get("token");
     assert.ok(token && token.length === 64);
     return token;
   };

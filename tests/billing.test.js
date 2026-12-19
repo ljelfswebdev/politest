@@ -65,7 +65,7 @@ beforeEach(async () => {
         create: async (payload) => {
           assert.deepEqual(payload.line_items, [{ price: price.id, quantity: 1 }]);
           assert.equal(payload.mode, "subscription");
-          return { id: "cs", url: "https://checkout.stripe.test", livemode: false };
+          return { id: "cs", url: "https://checkout.stripe.com/test", livemode: false };
         },
         retrieve: async () => ({
           mode: "subscription",
@@ -127,7 +127,7 @@ test("verified accounts only, concurrent checkout, no access on redirect, event 
     active,
   );
   await assert.rejects(owned(a.id, active._id, user), { status: 403 });
-  assert.equal((await owned(paper.id, active._id, user)).deadline, paper.deadline);
+  await assert.rejects(owned(paper.id, active._id, user), { status: 403 });
 });
 test("tampered customer reference and mismatched mode never grant access", async () => {
   client.customers.retrieve = async () => ({

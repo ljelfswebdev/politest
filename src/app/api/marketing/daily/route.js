@@ -4,7 +4,7 @@ import { daily } from "@/lib/marketing/service";
 export const maxDuration = 120;
 export async function GET(request) {
   if (
-    !process.env.CRON_SECRET ||
+    !(process.env.CRON_SECRET?.length >= 32) ||
     !constantMatch(request.headers.get("authorization"), "Bearer " + process.env.CRON_SECRET)
   )
     return json({ ok: false }, 403);

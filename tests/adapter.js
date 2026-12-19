@@ -19,7 +19,9 @@ export function testStore({ empty = false, posts = false, snapshot = undefined }
   }
   function matches(doc, query) {
     return Object.entries(query).every(([k, v]) => {
+      if (k === "passkeys.id") return doc.passkeys?.some((item) => item.id === v);
       const value = k.split(".").reduce((o, p) => o?.[p], doc);
+      if (v?.$regex) return new RegExp(v.$regex).test(value);
       return v && typeof v === "object" && "$lte" in v ? value <= v.$lte : value === v;
     });
   }
@@ -32,6 +34,17 @@ export function testStore({ empty = false, posts = false, snapshot = undefined }
     },
     async get(name, id) {
       return structuredClone(table(name).get(id)) || null;
+    },
+    async touchSession(id, now) {
+      const row = table("sessions").get(id);
+      if (!row || row.expireAt <= now) return false;
+      row.lastSeen = Math.max(row.lastSeen || 0, now);
+      return true;
+    },
+    async consume(name, id) {
+      const row = table(name).get(id);
+      table(name).delete(id);
+      return structuredClone(row);
     },
     async sessionWithUser(id) {
       const session = await this.get("sessions", id);

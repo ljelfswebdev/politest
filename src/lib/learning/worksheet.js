@@ -27,11 +27,12 @@ function promptMarkup(q, index) {
 }
 
 export function worksheet(attempt, copy) {
+  const nonce = crypto.randomUUID().replaceAll("-", "");
   return `<!doctype html>
 <html lang="es">
   <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; form-action 'none'; base-uri 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${brand} · ${escape(attempt.title)}</title>
     <style>
@@ -87,7 +88,7 @@ export function worksheet(attempt, copy) {
         <button type="submit">${escape(copy.saveAnswers)}</button>
       </form>
     </main>
-    <script>
+    <script nonce="${nonce}">
       const form = document.querySelector("form");
       form.addEventListener("submit", (event) => {
         event.preventDefault();

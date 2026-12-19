@@ -96,6 +96,9 @@ export function Response({
   correction,
   instruction,
   disabled = false,
+  copy = undefined,
+  discarded = [],
+  onDiscard = undefined,
   onCheck = undefined,
 }) {
   const sentences = instruction?.split(/(?<=[.!?])\s/) || [];
@@ -128,20 +131,43 @@ export function Response({
         />
       ) : q.options ? (
         q.options.map((o, i) => (
-          <label
-            key={o.id}
-            className="flex min-h-13 cursor-pointer items-center gap-3 rounded-xl border border-line px-4 py-3 font-semibold transition hover:border-secondary has-checked:border-secondary has-checked:bg-tint has-checked:text-secondary"
-          >
-            <input
-              type="radio"
-              name={q.id}
-              value={o.id}
-              checked={answer === o.id}
-              onChange={() => input(o.id, true)}
-            />
-            <span className="text-sm text-muted">{String.fromCharCode(65 + i)}.</span>
-            <span lang="en">{o.text}</span>
-          </label>
+          <div key={o.id} className="flex min-w-0 items-stretch gap-2">
+            <label className="flex min-h-13 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl border border-line px-3 py-3 font-semibold transition hover:border-secondary has-checked:border-current has-checked:bg-background has-checked:ring-1">
+              <input
+                type="radio"
+                name={q.id}
+                value={o.id}
+                checked={answer === o.id}
+                onChange={() => input(o.id, true)}
+              />
+              <span className="text-sm text-muted">{String.fromCharCode(65 + i)}.</span>
+              <span
+                className={
+                  discarded.includes(o.id)
+                    ? "wrap-anywhere line-through decoration-2"
+                    : "wrap-anywhere"
+                }
+                lang="en"
+              >
+                {o.text}
+              </span>
+            </label>
+            {onDiscard && (
+              <button
+                type="button"
+                className="min-h-11 rounded-xl border border-line px-2 text-xs font-bold text-muted hover:bg-tint aria-pressed:bg-tint aria-pressed:text-secondary"
+                aria-label={
+                  (discarded.includes(o.id) ? copy.undoDiscard : copy.discard) +
+                  " " +
+                  String.fromCharCode(65 + i)
+                }
+                aria-pressed={discarded.includes(o.id)}
+                onClick={() => onDiscard(o.id)}
+              >
+                {discarded.includes(o.id) ? copy.undoDiscard : copy.discard}
+              </button>
+            )}
+          </div>
         ))
       ) : ["writing", "speaking"].includes(q.type) ? (
         <label className="field">

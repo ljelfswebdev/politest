@@ -1,1 +1,6 @@
-{ "crons": [{ "path": "/api/marketing/daily", "schedule": "15 7 * * *" }] }
+{
+  "crons": [
+    { "path": "/api/marketing/daily", "schedule": "15 7 * * *" },
+    { "path": "/api/billing/reconcile", "schedule": "20 5 * * *" }
+  ]
+}

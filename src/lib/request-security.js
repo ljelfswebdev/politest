@@ -8,15 +8,10 @@ export const JSON_LIMITS = Object.freeze({
 
 import { RequestError } from "./request-error.js";
 export { RequestError };
-export async function readLimitedJson(request, maxBytes = JSON_LIMITS.admin) {
+export async function readLimitedText(request, maxBytes) {
   const declared = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > maxBytes) {
+  if (Number.isFinite(declared) && declared > maxBytes)
     throw new RequestError("La solicitud supera el límite de tamaño.", 413);
-  }
-  const contentType = request.headers.get("content-type") || "";
-  if (contentType && !/^application\/(?:[\w.+-]*\+)?json\b/i.test(contentType)) {
-    throw new RequestError("Envía la solicitud en formato JSON.", 415);
-  }
   let raw = "";
   try {
     if (!request.body) throw new Error("Falta el contenido de la solicitud");
@@ -38,6 +33,28 @@ export async function readLimitedJson(request, maxBytes = JSON_LIMITS.admin) {
     if (error instanceof RequestError) throw error;
     throw new RequestError("El formato JSON no es válido.", 400);
   }
+  return raw;
+}
+
+function validateTree(value, depth = 0) {
+  if (depth > 40) throw new RequestError("Objeto demasiado complejo.");
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value)) {
+    if (
+      key.startsWith("$") ||
+      key.includes("\0") ||
+      ["__proto__", "prototype", "constructor"].includes(key)
+    )
+      throw new RequestError("Campo no válido.");
+    validateTree(child, depth + 1);
+  }
+}
+
+export async function readLimitedJson(request, maxBytes = JSON_LIMITS.admin) {
+  const contentType = request.headers.get("content-type") || "";
+  if (!/^application\/(?:[\w.+-]*\+)?json(?:\s*;|$)/i.test(contentType))
+    throw new RequestError("Envía la solicitud en formato JSON.", 415);
+  const raw = await readLimitedText(request, maxBytes);
   let value;
   try {
     value = JSON.parse(raw);
@@ -47,6 +64,7 @@ export async function readLimitedJson(request, maxBytes = JSON_LIMITS.admin) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new RequestError("Se requiere un objeto JSON", 400);
   }
+  validateTree(value);
   return value;
 }
 
@@ -56,30 +74,41 @@ export function assertTrustedMutation(request) {
 
   const origin = request.headers.get("origin");
   if (!origin) return;
-  const forwardedHost = request.headers.get("x-forwarded-host");
-  const host = forwardedHost || request.headers.get("host");
-  if (!host) throw new RequestError("No se ha podido verificar el origen de la solicitud.", 403);
-  const forwardedProtocol = request.headers.get("x-forwarded-proto");
-  const expectedProtocol = forwardedProtocol || new URL(request.url).protocol.replace(":", "");
+  const host = request.headers.get("host");
+  const expectedProtocol =
+    process.env.VERCEL ||
+    (process.env.NODE_ENV === "production" &&
+      process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https:"))
+      ? "https"
+      : new URL(request.url).protocol.replace(":", "");
   let originUrl;
   try {
     originUrl = new URL(origin);
   } catch {
     throw new RequestError("El origen de la solicitud no es válido.", 403);
   }
-  if (originUrl.host !== host || originUrl.protocol !== `${expectedProtocol}:`) {
+  if (
+    origin !== originUrl.origin ||
+    originUrl.host !== host ||
+    originUrl.protocol !== `${expectedProtocol}:`
+  ) {
     throw new RequestError("Solicitud de otro origen bloqueada.", 403);
   }
 }
 
 export function clientAddress(request) {
-  return (
-    request.headers.get("x-forwarded-for")?.split(",")[0] ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
+  // Vercel overwrites this header. Self-hosters must explicitly opt into a sanitising proxy.
+  if (
+    process.env.NODE_ENV === "production" &&
+    !process.env.VERCEL &&
+    process.env.TRUST_PROXY !== "1"
   )
-    .trim()
-    .slice(0, 128);
+    return "unknown";
+  const forwarded = request.headers.get(
+    process.env.VERCEL ? "x-vercel-forwarded-for" : "x-forwarded-for",
+  );
+  const address = (forwarded?.split(",")[0] || request.headers.get("x-real-ip") || "").trim();
+  return /^[a-f0-9:.]{2,45}$/i.test(address) ? address : "unknown";
 }
 
 export function opaqueKey(...parts) {

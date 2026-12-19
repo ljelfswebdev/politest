@@ -1,4 +1,5 @@
 import { examRoute, examScore, scoredQuestions } from "./exam.js";
+import { retryPool, weeklyPaper } from "./coaching.js";
 import { practiceSet, sessionLength, usesPatterns } from "./practice-bank.js";
 import { randomUUID, randomInt } from "node:crypto";
 import { store, conflict, update } from "../db.js";
@@ -7,7 +8,7 @@ import { readPublished, revision } from "../admin/catalogue.js";
 import { applyChange, marks, check, project, openTask } from "./assessment.js";
 import { permitted } from "../billing/access.js";
 import { linkedBlock } from "./anchors.js";
-import { formats, tilesFor } from "./exercises.js";
+import { answered, formats, tilesFor } from "./exercises.js";
 import { siteDocument } from "../admin/site.js";
 import { stages, routeName } from "./constants.js";
 import { reviewQueue, dayKey } from "./progress.js";
@@ -82,6 +83,31 @@ export async function start(input, owner, user) {
     minutes,
     access = "free";
   const { mode } = input;
+  let challenge;
+  if (input.challenge !== undefined) {
+    const { week, paper } = weeklyPaper(papers, Date.now());
+    if (
+      user?.role !== "student" ||
+      user._id !== owner ||
+      !settings.studio?.weeklyChallenge ||
+      mode !== "paper" ||
+      !paper ||
+      paper.slug !== input.slug ||
+      input.challenge !== week ||
+      input.timed !== true ||
+      input.minutes !== 20
+    )
+      fail();
+    const pending = previous.find(
+      (a) =>
+        a.challenge === week &&
+        a.revision === paper.hash &&
+        !a.submitted &&
+        a.deadline > Date.now(),
+    );
+    if (pending) return project(await owned(pending._id, owner, user));
+    challenge = week;
+  }
   let examDate = user?.examDate || "";
   const allowed = lessons.filter((l) => permitted(l, user));
   if (mode === "diagnostic") {
@@ -256,6 +282,56 @@ export async function start(input, owner, user) {
         title = t.title.en + " · " + settings.exam.player.cumulative;
       }
     }
+  } else if (mode === "retry" && input.count !== undefined) {
+    const t = allowed.find((l) => l.id === input.topic);
+    if (
+      !settings.studio?.retryFive ||
+      !t ||
+      t.hash !== input.revision ||
+      ![1, 5].includes(input.count) ||
+      (input.format !== undefined && (input.format !== "arrange" || input.count !== 5))
+    )
+      fail();
+    const origin = previous.find(
+      (a) => a._id === input.attempt && a.submitted && permitted(a, user),
+    );
+    const matched = origin?.results.find(
+      (r) =>
+        r.topic === t.id &&
+        r.objective === input.objective &&
+        (input.count === 1 ? !!origin.challenge : r.correct === false && !r.blank),
+    );
+    if (!matched) fail();
+    const pack = await revision(t.hash);
+    const seen = new Set(previous.flatMap((a) => a.issued || []));
+    const preferNew = (qs) =>
+      shuffle(qs).sort((a, b) => Number(seen.has(a.id)) - Number(seen.has(b.id)));
+    const pool = retryPool(pack, input.objective);
+    if (pool.length < input.count) fail();
+    questions = preferNew(pool).slice(0, input.count);
+    if (input.count === 1 && seen.has(questions[0].id)) fail();
+    if (input.format === "arrange") {
+      if (!usesPatterns(pack, "arrange")) fail();
+      const tiles = practiceSet(pack, "arrange", "easy", previous, settings).filter(
+        (q) => q.objective === input.objective,
+      );
+      if (!tiles.length) fail();
+      questions = [preferNew(tiles)[0], ...questions.slice(0, 4)];
+    }
+    questions = questions.map((q) => ({
+      ...q,
+      topicId: t.id,
+      slug: t.slug,
+      block: linkedBlock(q),
+    }));
+    topic = t.id;
+    access = t.access;
+    hash = t.hash;
+    source = "retry";
+    title =
+      t.title.es +
+      " · " +
+      (input.count === 1 ? settings.studio.oneMore : settings.studio.reviewNow);
   } else if (mode === "focus" && input.topic) {
     const t = lessons.find((l) => l.id === input.topic);
     if (
@@ -355,11 +431,7 @@ export async function start(input, owner, user) {
           block: linkedBlock({ ...q, topicId: p.topic.id }),
         })),
     );
-    if (
-      mode === "retry" &&
-      input.objective &&
-      candidates.filter((q) => q.objective === input.objective).length >= 7
-    )
+    if (mode === "retry" && input.objective)
       candidates = candidates.filter((q) => q.objective === input.objective);
     if (mode === "focus") {
       if (!Object.hasOwn(formats, input.format)) fail();
@@ -440,6 +512,7 @@ export async function start(input, owner, user) {
   const a = {
     _id: randomUUID(),
     owner,
+    challenge,
     exam,
     cumulative,
     format: mode === "focus" ? input.format : undefined,
@@ -481,7 +554,7 @@ export async function start(input, owner, user) {
 export async function owned(id, owner, user) {
   const a = owner && (await store().get("attempts", id));
   if (!a || a.owner !== owner) fail("No se encuentra este intento.");
-  if (!a.submitted && (a.exam || !a.deadline) && !permitted(a, user))
+  if (!a.submitted && !permitted(a, user))
     fail("Tu borrador está guardado. Reactiva Plus para continuar.", 403);
   return a;
 }
@@ -523,7 +596,7 @@ async function finishAttempt(id, owner, user, expected, worksheetAnswers) {
   return update("attempts", id, (a) => {
     if (!owner || a.owner !== owner) fail();
     if (a.submitted) return null;
-    if ((a.exam || !a.deadline) && !permitted(a, user)) fail("Acceso restringido.", 403);
+    if (!permitted(a, user)) fail("Acceso restringido.", 403);
     const now = Date.now();
     if (expected !== undefined && expected !== a.v && (!a.deadline || a.deadline > now)) conflict();
     if (worksheetAnswers) a.answers = worksheetAnswers;
@@ -540,6 +613,8 @@ async function finishAttempt(id, owner, user, expected, worksheetAnswers) {
       block: q.block,
       objective: q.objective,
       label: q.group || q.hint || q.slug,
+      blank: !answered(q, a.answers[q.id]),
+      assisted: !!a.assisted[q.id],
       correct: check(q, a.answers[q.id]),
       open: openTask(q),
     }));

@@ -8,7 +8,7 @@ import mongoose from "mongoose";
 import { databaseName, dbConnect, store } from "../src/lib/db.js";
 import { requiresSiteAccess } from "../src/lib/preview-access.js";
 import { createUser } from "../src/lib/auth.js";
-import { databaseStatus } from "../src/lib/database-status.js";
+import { checkApplicationAccess, databaseStatus } from "../src/lib/database-status.js";
 import { getAdminPath } from "../src/lib/admin-path.js";
 import { price } from "../src/lib/learning/constants.js";
 
@@ -39,6 +39,11 @@ async function run() {
       blockers.push("Dominio HTTPS de producción · revisa NEXT_PUBLIC_SITE_URL");
     }
     if (!e.AUTH_SECRET || e.AUTH_SECRET.length < 32) blockers.push("Secreto de sesión");
+    if (!e.CRON_SECRET || e.CRON_SECRET.length < 32 || e.CRON_SECRET === e.AUTH_SECRET)
+      blockers.push("Secreto independiente de tareas programadas");
+    if (e.POLITEST_MAINTENANCE === "1") blockers.push("Modo de mantenimiento");
+    if (e.SEED_ADMIN_PASSWORD || Object.keys(e).some((key) => key.startsWith("TEST_") && e[key]))
+      blockers.push("Elimina las credenciales de prueba y de creación inicial");
     if (requiresSiteAccess(e)) blockers.push("Vista previa protegida");
     if (e.POLITEST_DISABLE_EXTERNAL === "1" || e.POLITEST_DEMO === "1")
       blockers.push("Modo de prueba");
@@ -46,6 +51,7 @@ async function run() {
       .createConnection(e.MONGODB_URI, { dbName: databaseName(), serverSelectionTimeoutMS: 6000 })
       .asPromise();
     try {
+      blockers.push(...(await checkApplicationAccess(c)));
       const collection = (name) => c.db.collection(name);
       const [site, doc, posts, media] = await Promise.all([
         collection("site").findOne({ _id: "main" }),

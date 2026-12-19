@@ -1,3 +1,4 @@
+import { SessionGuard, ConfirmationDialog } from "../account/Security";
 import ThemeToggle from "../ui/ThemeToggle";
 import { adminText } from "@/lib/admin/messages";
 import { LanguagePicker } from "./Language";
@@ -36,6 +37,8 @@ export default function AdminChrome({ base, section, user, children, title, lang
   };
   return (
     <>
+      <SessionGuard staff />
+      <ConfirmationDialog />
       <header className="border-b border-line bg-surface">
         <div className="container">
           <div className="flex flex-wrap items-center justify-between gap-3 py-4">

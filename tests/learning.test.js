@@ -70,7 +70,7 @@ test("fixed free pool, hidden solutions, first committed answers and retries", a
   assert.equal(comparable([a]).length, 0);
   assert.equal(
     reviewQueue([a]).length,
-    new Set(a.results.filter((r) => r.correct === false).map((r) => r.key)).size,
+    new Set(a.results.filter((r) => r.correct === false && !r.blank).map((r) => r.key)).size,
   );
 });
 test("all four ten-question stages complete one unique lesson", async () => {

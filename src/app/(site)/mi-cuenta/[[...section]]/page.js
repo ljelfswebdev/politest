@@ -3,6 +3,7 @@ import { Consent } from "@/components/account/StudyActions";
 import { mailReady } from "@/lib/mail";
 import { notFound, redirect } from "next/navigation";
 import Link from "@/components/SiteLink";
+import { activeSessions } from "@/lib/sessions";
 import { session, studyHistory, publicCatalogue } from "@/lib/auth";
 import { Dashboard, History, Errors } from "@/components/account/Dashboard";
 import Campus from "@/components/account/Campus";
@@ -20,7 +21,7 @@ export default async function Page({ params, searchParams }) {
   const { section = [] } = await params;
   const key = section[0] || "";
   if (section.length > 1 || !Object.hasOwn(personalMenu, key)) notFound();
-  const [{ user }, query, history, data] = await Promise.all([
+  const [{ user, sessionId }, query, history, data] = await Promise.all([
     session(),
     searchParams,
     ["perfil", "suscripcion"].includes(key) ? [] : studyHistory(),
@@ -87,6 +88,8 @@ export default async function Page({ params, searchParams }) {
               examDate,
               goal,
               verified: !!user.verifiedAt,
+              sessions: await activeSessions(user, sessionId),
+              passkeys: user.role === "student" ? undefined : user.passkeys?.length || 0,
             }}
             profiles={data.profiles}
             mailReady={mailReady()}

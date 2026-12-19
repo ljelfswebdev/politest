@@ -99,12 +99,12 @@ html[data-theme="dark"] .plan-check:has(:checked) .plan-name {
       color 0.18s;
   }
 }
-@media (width < 23.5rem) {
+@media (width < 28rem) {
   .site-bar .theme-outside {
     display: none;
   }
 }
-@media (width >= 23.5rem) {
+@media (width >= 28rem) {
   .site-bar .theme-in-menu {
     display: none;
   }

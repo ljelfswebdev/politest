@@ -4,7 +4,15 @@ import { getAdminPath } from "./admin-path.js";
 import { cookies } from "next/headers.js";
 import { cache } from "react";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import bcrypt from "bcryptjs";
+import { hashPassword, matchesPassword } from "./passwords.js";
+import { audit, notifySecurity, alertOwner } from "./security-events.js";
+import {
+  guestLifetime,
+  sessionValid,
+  newSession,
+  activeSessions,
+  revokeSession,
+} from "./sessions.js";
 import { store, update } from "./db.js";
 import { RequestError } from "./request-error.js";
 import { history } from "./learning/attempts.js";
@@ -12,13 +20,17 @@ import { readPublished } from "./admin/catalogue.js";
 import { preferences, safeNext } from "./learning/constants.js";
 import { hasBillingActivity } from "./billing/access.js";
 
+export { hashPassword };
 export const demo = process.env.NODE_ENV === "development" && process.env.POLITEST_DEMO === "1";
 export const siteUrl = () => siteOrigin();
-const options = {
+export const options = {
   httpOnly: true,
   sameSite: "lax",
   path: "/",
-  secure: siteUrl().startsWith("https:"),
+  secure:
+    siteUrl().startsWith("https:") ||
+    (process.env.NODE_ENV === "production" &&
+      !["localhost", "127.0.0.1", "[::1]"].includes(new URL(siteUrl()).hostname)),
   maxAge: 2592000,
 };
 const cookieName = "politest_session",
@@ -28,8 +40,11 @@ export function sign(s) {
   if ((process.env.AUTH_SECRET || "").length < 32) throw Error("AUTH_SECRET missing");
   return createHmac("sha256", process.env.AUTH_SECRET).update(s).digest("hex");
 }
-function guestId(s) {
-  return s ? "guest:" + sign("guest-" + s) : null;
+async function guestId(key, consume = false) {
+  if (!key) return null;
+  const id = sign("guest-" + key);
+  const row = consume ? await store().consume("sessions", id) : await store().get("sessions", id);
+  return row?.guest && row.expireAt > Date.now() ? "guest:" + id : null;
 }
 export const session = cache(async () => {
   const jar = await cookies();
@@ -37,10 +52,13 @@ export const session = cache(async () => {
   if (key) {
     const s = await store().sessionWithUser(sign(key));
     const u = s?.user;
-    if (u?.active && s.expireAt > Date.now() && u.version === s.version)
-      return { user: u, owner: u._id };
+    const now = Date.now();
+    if (sessionValid(s, u, now)) {
+      if (now - s.lastSeen < 60000 || (await store().touchSession(s._id, now)))
+        return { user: u, owner: u._id, sessionId: s._id };
+    }
   }
-  return { user: null, owner: guestId(jar.get(guestName)?.value) };
+  return { user: null, owner: await guestId(jar.get(guestName)?.value) };
 });
 export const publicCatalogue = cache(readPublished);
 export const studyHistory = cache(async () => history((await session()).owner));
@@ -48,13 +66,20 @@ export async function ensureOwner() {
   const { owner } = await session();
   if (owner) return owner;
   const key = token();
-  (await cookies()).set(guestName, key, options);
-  return guestId(key);
+  const id = sign("guest-" + key);
+  await store().save("sessions", {
+    _id: id,
+    guest: true,
+    expireAt: new Date(Date.now() + guestLifetime),
+  });
+  (await cookies()).set(guestName, key, { ...options, maxAge: undefined });
+  return "guest:" + id;
 }
-export async function login(user, claim) {
+export async function login(user, claim, agent) {
   const jar = await cookies();
+  const existing = jar.get(cookieName)?.value;
   const key = token();
-  const from = guestId(jar.get(guestName)?.value);
+  const from = await guestId(jar.get(guestName)?.value, true);
   if (from && claim) {
     const diagnostic = (await history(from)).find((a) => a.mode === "diagnostic");
     await store().claim(from, user._id);
@@ -65,13 +90,18 @@ export async function login(user, claim) {
         examDate: diagnostic.examDate || "",
       }));
   }
-  const duration = user.role === "student" ? options.maxAge : 28800;
-  await store().save("sessions", {
-    _id: sign(key),
-    owner: user._id,
-    version: user.version,
-    expireAt: new Date(Date.now() + duration * 1000),
-  });
+  const { duration, unfamiliar } = await newSession(sign(key), user, agent);
+  if (user.role !== "student" || unfamiliar) {
+    await audit("login", user, "success", null, unfamiliar ? "new_device" : undefined);
+    if (user.verifiedAt)
+      await notifySecurity(
+        user.email,
+        "Inicio de sesión",
+        "Si no has iniciado sesión, cambia tu contraseña y cierra las demás sesiones.",
+      );
+    if (user.role !== "student" && unfamiliar) await alertOwner("staff_new_device");
+  }
+  if (existing) await store().remove("sessions", { _id: sign(existing) });
   jar.set(cookieName, key, { ...options, maxAge: duration });
   jar.delete(guestName);
 }
@@ -79,6 +109,7 @@ export async function logout() {
   const jar = await cookies(),
     key = jar.get(cookieName)?.value;
   if (key) await store().remove("sessions", { _id: sign(key) });
+  await guestId(jar.get(guestName)?.value, true);
   jar.delete(cookieName);
   jar.delete(guestName);
 }
@@ -87,20 +118,20 @@ export function requireUser(user) {
   return user;
 }
 export function validEmail(input) {
-  const email = String(input || "")
-    .trim()
-    .toLowerCase();
+  if (typeof input !== "string" || /[,;<>\\"]/.test(input))
+    throw new RequestError("Comprueba tu correo.");
+  const email = input.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200)
     throw new RequestError("Comprueba tu correo.");
   return email;
 }
-export async function hashPassword(password) {
-  if (typeof password !== "string" || password.length < 10 || Buffer.byteLength(password) > 72)
-    throw new RequestError("Escribe una contraseña de 10 a 72 caracteres.");
-  return bcrypt.hash(password, 12);
+export function requireVerified(user) {
+  requireUser(user);
+  if (!user.verifiedAt) throw new RequestError("Verifica tu correo para continuar.", 403);
+  return user;
 }
 export async function createUser(input, admin = false) {
-  const name = String(input.name || "").trim();
+  const name = typeof input.name === "string" ? input.name.trim() : "";
   if (!name || name.length > 65) throw new RequestError("Escribe tu nombre.");
   const email = validEmail(input.email);
   const password = await hashPassword(input.password);
@@ -154,7 +185,7 @@ async function sendLink(user, kind) {
       siteUrl() +
       "/" +
       path +
-      "?token=" +
+      "#token=" +
       key,
   );
 }
@@ -170,13 +201,26 @@ export function constantMatch(a, b) {
 async function replacePassword(user, password) {
   const next = { ...user, password: await hashPassword(password), version: user.version + 1 };
   delete next.reset;
-  return store().save("users", next, user.v);
+  delete next.passkeys;
+  const saved = await store().save("users", next, user.v);
+  await audit("password_changed", user, "success");
+  await notifySecurity(
+    user.email,
+    "Contraseña actualizada",
+    "Se han cerrado las sesiones anteriores y eliminado las claves de acceso. Si no has sido tú, recupera tu cuenta.",
+  );
+  return saved;
 }
 function confirmPassword(input) {
   if (typeof input.password !== "string" || input.password !== input.confirmPassword)
     throw new RequestError("Las contraseñas nuevas no coinciden.");
 }
-export async function authenticate(action, input, current) {
+export async function authenticate(
+  action,
+  input,
+  current,
+  { agent, sessionId, defer = (fn) => fn() } = {},
+) {
   const db = store(),
     next = safeNext(input.next);
   if (action === "logout") {
@@ -184,10 +228,20 @@ export async function authenticate(action, input, current) {
     return { next: "/" };
   }
   if (action === "register") {
-    const u = await createUser(input);
-    await login(u, true);
-    await sendLink(u, "verify").catch(() => false);
-    return { next };
+    let created;
+    try {
+      created = await createUser(input);
+    } catch (error) {
+      if (error.status !== 409) throw error;
+    }
+    if (created)
+      await defer(() =>
+        sendLink(created, "verify").catch(() => console.warn("verification_delivery_failed")),
+      );
+    return {
+      message:
+        "Si la cuenta es nueva, recibirás un enlace de verificación cuando el correo esté disponible. Ya puedes intentar iniciar sesión o recuperar tu contraseña.",
+    };
   }
   if (["login", "forgot"].includes(action)) {
     const [u] = await db.list(
@@ -201,23 +255,26 @@ export async function authenticate(action, input, current) {
         throw new RequestError("La recuperación por correo aún no está activa.", 503);
       // Keep the public reply identical. Never log the address, password or link.
       if (u)
-        await sendLink(u, "reset").catch(() => {
-          console.warn("Politest · password_reset_delivery_failed");
-        });
+        await defer(() =>
+          sendLink(u, "reset").catch(() => {
+            console.warn("Politest · password_reset_delivery_failed");
+          }),
+        );
       return {
         message:
           "Si tu cuenta existe y el correo está activo, recibirás un enlace de recuperación.",
       };
     }
-    if (
-      typeof input.password !== "string" ||
-      !u ||
-      !(await bcrypt.compare(input.password, u.password))
-    )
+    if (!(await matchesPassword(input.password, u?.password)) || !u) {
+      if (input.staff || (u && u.role !== "student")) await audit("login", u, "failure");
       throw new RequestError("El correo o la contraseña no son correctos.", 401);
-    if (input.staff && u.role === "student")
+    }
+    if (input.staff && u.role === "student") {
+      await audit("login", u, "denied");
       throw new RequestError("Esta cuenta no tiene acceso al panel.", 403);
-    await login(u, u.role === "student");
+    }
+    if (u.role !== "student") requireVerified(u);
+    await login(u, u.role === "student", agent);
     return { next };
   }
   if (["verify", "reset"].includes(action)) {
@@ -242,37 +299,50 @@ export async function authenticate(action, input, current) {
     return { next: "/mi-cuenta" };
   }
   const user = requireUser(current);
+  if (action === "sessions") return { sessions: await activeSessions(user, sessionId) };
+  if (action === "revoke") {
+    await revokeSession(user, input.handle);
+    await audit("session_revoked", user, "success");
+    return { ok: true };
+  }
+  if (action === "logout-all") {
+    await update("users", user._id, (u) => ({ ...u, version: u.version + 1 }));
+    await db.remove("sessions", { owner: user._id });
+    await logout();
+    await audit("logout_all", user, "success");
+    return { next: "/" };
+  }
   if (action === "password") {
+    requireVerified(user);
     const { currentPassword, password } = input;
-    if (
-      typeof currentPassword !== "string" ||
-      !currentPassword ||
-      Buffer.byteLength(currentPassword) > 72 ||
-      !(await bcrypt.compare(currentPassword, user.password))
-    )
+    if (!(await matchesPassword(currentPassword, user.password)))
       throw new RequestError("La contraseña actual es incorrecta.", 403);
     confirmPassword(input);
     if (password === currentPassword)
       throw new RequestError("Elige una contraseña distinta de la actual.");
     const saved = await replacePassword(user, password);
     // Only this browser gets a fresh session. Leave guest attempts and billing untouched.
-    await login(saved, false);
+    await login(saved, false, agent);
     return { message: "Contraseña actualizada. Se han cerrado las demás sesiones." };
   }
   if (action === "resend") {
+    if (user.verifiedAt) throw new RequestError("El correo ya está verificado.");
     if (!(await sendLink(user, "verify")))
       throw new RequestError("El envío de correo aún no está disponible.");
     return { message: "Revisa tu bandeja de entrada." };
   }
   if (action === "profile") {
     const { route, examDate, preference, zone, goal } = input;
-    const name = String(input.name || "").trim();
+    const name = typeof input.name === "string" ? input.name.trim() : "";
     const { profiles } = await publicCatalogue();
     if (
       !name ||
       name.length > 65 ||
       !["unknown", ...profiles.map((p) => p.id)].includes(route) ||
+      typeof preference !== "string" ||
       !Object.hasOwn(preferences, preference) ||
+      !["number", "string"].includes(typeof goal) ||
+      (examDate !== undefined && typeof examDate !== "string") ||
       !["Europe/Madrid", "Atlantic/Canary"].includes(zone) ||
       !Number.isInteger(+goal) ||
       +goal < 1 ||
@@ -303,11 +373,16 @@ export async function authenticate(action, input, current) {
       throw new RequestError(
         "Cierra la suscripción y espera a que termine el acceso o contacta con el equipo.",
       );
-    if (!(await bcrypt.compare(String(input.password || ""), user.password)))
+    if (!(await matchesPassword(input.password, user.password)))
       throw new RequestError("Contraseña incorrecta.");
+    if (input.confirmed !== true) throw new RequestError("Confirma la eliminación.");
     await db.save("users", { ...user, active: false, version: user.version + 1 }, user.v);
-    for (const name of ["sessions", "attempts", "reports"])
+    for (const name of ["sessions", "attempts", "reports", "challenges"])
       await db.remove(name, { owner: user._id });
+    for (const env of ["production", "sandbox"])
+      await db.remove("marketing_" + env + "_mail", { _id: { $regex: "^" + user._id + "/" } });
+    await db.remove("securityEvents", { actor: user._id });
+    await db.remove("securityEvents", { target: user._id });
     await db.remove("users", { _id: user._id });
     await logout();
     return { next: "/" };

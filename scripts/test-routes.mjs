@@ -5,14 +5,15 @@ import { Socket } from "node:net";
 import { publicMenus } from "../src/lib/admin/structure.js";
 import { formats } from "../src/lib/learning/exercises.js";
 import { snapshotData } from "../tests/fixtures.js";
+import { testAuthenticator } from "../tests/passkey-fixture.js";
 import { testStore } from "../tests/adapter.js";
 import next from "next";
 import fs from "node:fs";
 import assert from "node:assert/strict";
+import { requiresConfirmation } from "../src/lib/security-policy.js";
 import { formRevision } from "../src/lib/forms.js";
 import { randomBytes, randomUUID } from "node:crypto";
 process.env.NODE_ENV = "production";
-process.env.RATE_LIMIT_STORE = "memory";
 process.env.AUTH_SECRET = randomBytes(40).toString("hex");
 process.env.MONGODB_URI = "";
 process.env.ADMIN_PATH = "admin";
@@ -71,6 +72,16 @@ async function visit(url, data, method = data ? "POST" : "GET") {
     else jar.delete(k);
   }
   const body = Buffer.concat(chunks).toString();
+  if (["/", "/admin", "/login", "/mi-cuenta/perfil"].includes(url) && res.statusCode === 200) {
+    const policy = String(res.getHeader("content-security-policy"));
+    const nonce = /'nonce-([^']+)'/.exec(policy)?.[1];
+    assert.ok(nonce, url + " nonce");
+    const scripts = body.match(/<script\b[^>]*>/g) || [];
+    assert.ok(
+      scripts.length && scripts.every((tag) => tag.includes('nonce="' + nonce + '"')),
+      url + " script nonce",
+    );
+  }
   console.log(method, url, res.statusCode, body.length);
   // With a streamed loading screen Next can send the redirect after the HTTP headers.
   const streamed = body.match(
@@ -285,6 +296,8 @@ try {
     );
   }
   async function api(path, input, method) {
+    if (requiresConfirmation(path, input?.action))
+      input = { ...input, confirmed: true, confirmationPassword: password };
     const { status, body } = await visit("/api/" + path, input, method);
     assert.equal(status, 200, body.slice(0, 160));
     return JSON.parse(body);
@@ -325,6 +338,7 @@ try {
     );
     assert.equal((await visit("/api/admin/marketing/dia-01")).status, 403);
     assert.equal((await visit("/api/marketing/daily")).status, 403);
+    assert.equal((await visit("/api/marketing/instagram/dia-01?ticket=invalid")).status, 404);
     const event = { event: "visit", source: "instagram", campaign: "dia-01", token: randomUUID() };
     assert.equal((await api("marketing/event", event)).recorded, false);
     jar.set("politest_consent", "allow");
@@ -374,11 +388,32 @@ try {
   const email = "practice@example.test";
   const change = { currentPassword: original, password, confirmPassword: password };
   assert.equal((await visit("/api/auth/password", change)).status, 401);
-  await api("auth/register", { email, name: "Lucía", password: original });
+  const registration = { email, name: "Lucía", password: original };
+  const createdAccount = await api("auth/register", registration);
+  assert.deepEqual(await api("auth/register", registration), createdAccount);
+  assert.ok(!jar.get("politest_session"));
+  await api("auth/login", { email, password: original });
+  assert.equal((await visit("/api/auth/password", change)).status, 403);
+  assert.equal((await visit("/api/progress?export=1")).status, 403);
+  assert.equal((await visit("/api/support", { message: "Consulta de prueba" })).status, 403);
+  const account = globalThis.__politestTestAdapter;
+  const [unverified] = await account.list("users", { email });
+  await account.save("users", { ...unverified, verifiedAt: Date.now() }, unverified.v);
   const firstSession = jar.get("politest_session");
+  assert.ok(!jar.has("politest_guest"));
+  // The second browser has its own cookie jar.
+  jar.clear();
   await api("auth/login", { email, password: original });
   const previousSession = jar.get("politest_session");
   assert.ok(firstSession && previousSession && firstSession !== previousSession);
+  const { sessions } = await api("auth/sessions", {});
+  assert.equal(sessions.length, 2);
+  assert.equal(sessions.filter((row) => row.current).length, 1);
+  assert.ok(!JSON.stringify(sessions).includes(firstSession));
+  await api("auth/revoke", { handle: sessions.find((row) => !row.current).handle });
+  jar.set("politest_session", firstSession);
+  assert.equal((await visit("/api/progress")).status, 401);
+  jar.set("politest_session", previousSession);
   assert.equal(
     (await visit("/api/auth/password", { ...change, currentPassword: "incorrect" })).status,
     403,
@@ -387,7 +422,6 @@ try {
     (await visit("/api/auth/password", { ...change, confirmPassword: "mismatch" })).status,
     400,
   );
-  const account = globalThis.__politestTestAdapter;
   const [before] = await account.list("users", { email });
   await account.save(
     "users",
@@ -555,7 +589,7 @@ try {
     403,
   );
   assert.equal((await visit("/api/admin/cover", { image: "invalid" })).status, 403);
-  assert.equal((await visit("/api/support", { message: "Consulta de prueba" })).status, 403);
+  assert.equal((await visit("/api/support", { message: "Consulta de prueba" })).status, 503);
   assert.equal((await visit("/api/billing/checkout", {})).status, 409);
   state = "Plus";
   u = await db.save(
@@ -626,8 +660,17 @@ try {
   assert.equal((await visit("/api/auth/login", { ...details, password: "wrong" })).status, 401);
   assert.equal((await api("auth/login", details)).next, "/admin");
   const staffJar = new Map(jar);
+  const proof = { confirmed: true, confirmationPassword: password };
+  assert.equal((await visit("/api/admin/backup", {})).status, 403);
+  assert.equal(
+    (await visit("/api/admin/backup", { ...proof, confirmationPassword: "wrong" })).status,
+    403,
+  );
+  assert.equal((await visit("/api/admin/backup")).status, 403);
+  assert.equal((await visit("/api/admin/role", { id: {}, role: "editor" })).status, 403);
   jar.clear();
   await api("auth/register", { email: "new-student@example.test", name: "Test student", password });
+  await api("auth/login", { email: "new-student@example.test", password });
   const studentJar = new Map(jar);
   const [student] = await db.list("users", { email: "new-student@example.test" });
   const switchSession = (cookies) => {
@@ -637,6 +680,7 @@ try {
   switchSession(staffJar);
   // Exercise the static marketing route even when the fixture has no campaign cards.
   const pauseMarketing = { action: "pause", paused: true, revision: 0 };
+  assert.equal((await visit("/api/admin/marketing", pauseMarketing)).status, 403);
   assert.equal((await api("admin/marketing", pauseMarketing)).ok, true);
   if (studio) {
     for (const p of [
@@ -659,13 +703,25 @@ try {
       version: first.v,
     });
     assert.equal(
-      (await visit("/api/admin/marketing", { action: "posted", id: card.id, version: changed.v }))
-        .status,
+      (
+        await visit("/api/admin/marketing", {
+          ...proof,
+          action: "posted",
+          id: card.id,
+          version: changed.v,
+        })
+      ).status,
       409,
     );
     assert.equal(
-      (await visit("/api/admin/marketing", { action: "approve", id: card.id, version: first.v }))
-        .status,
+      (
+        await visit("/api/admin/marketing", {
+          ...proof,
+          action: "approve",
+          id: card.id,
+          version: first.v,
+        })
+      ).status,
       409,
     );
     const reel = snapshot.fields.campaign.find((x) => x.design === "reel");
@@ -741,7 +797,9 @@ try {
   assert.match(detail.body, /Retry notification/);
   await api("admin/submission", { id: inquiry.id, action: "read", version: 2 });
   const grant = await api("admin/tier", { id: student._id, version: student.v, tier: "plus" });
-  const lookup = await visit("/admin/alumnos?email=new-student%40example.test");
+  const found = await api("admin/lookup", { email: "new-student@example.test" });
+  assert.equal(found.next, "/admin/alumnos?cuenta=" + student._id);
+  const lookup = await visit(found.next);
   assert.match(lookup.body, /Plus · Full access/);
   assert.doesNotMatch(lookup.body, /practice@example.test/);
   switchSession(studentJar);
@@ -776,7 +834,7 @@ try {
     automatic.version,
   );
   const restrict = { id: student._id, tier: "free", version: paidStudent.v };
-  assert.equal((await visit("/api/admin/tier", restrict)).status, 409);
+  assert.equal((await visit("/api/admin/tier", { ...restrict, ...proof })).status, 409);
   const limited = await api("admin/tier", { ...restrict, confirmBilling: true });
   switchSession(studentJar);
   state = "Gratis manual";
@@ -831,8 +889,7 @@ try {
   assert.match((await visit("/admin/temario")).body, /Crear desde plantilla/);
   jar.delete("politest_admin_lang");
   state = "Equipo";
-  const { body } = await visit("/api/admin/export?id=g25");
-  const pack = JSON.parse(body);
+  const pack = await api("admin/export", { id: "g25" });
   pack.topic.title.es = "Ejemplo revisado";
   const raw = JSON.stringify(pack);
   const dry = await api("admin/preview", { raw, mode: "update" });
@@ -859,7 +916,39 @@ try {
   const memberPage = await visit("/?qa-temp=member");
   assert.match(memberPage.body, /Sample member banner/);
   assert.doesNotMatch(memberPage.body, /Sample guest banner/);
-  await api("auth/logout", {});
+  const target = await db.get("users", student._id);
+  await db.save("users", { ...target, verifiedAt: Date.now() }, target.v);
+  await api("admin/role", { id: student._id, role: "support" });
+  switchSession(studentJar);
+  assert.equal((await visit("/api/progress")).status, 401);
+  switchSession(staffJar);
+  const authenticator = testAuthenticator();
+  const registerKey = await api("auth/passkey-register", {});
+  assert.equal(registerKey.authenticatorSelection.userVerification, "required");
+  const registrationResponse = { response: authenticator.registration(registerKey.challenge) };
+  await api("auth/passkey-save", registrationResponse);
+  assert.equal((await visit("/api/auth/passkey-save", registrationResponse)).status, 403);
+  jar.clear();
+  const signInKey = await api("auth/passkey-start", {});
+  const assertion = { response: authenticator.assertion(signInKey.challenge), next: "/admin" };
+  const challengeCookie = jar.get("politest_challenge");
+  assert.equal((await api("auth/passkey-login", assertion)).next, "/admin");
+  jar.set("politest_challenge", challengeCookie);
+  assert.equal((await visit("/api/auth/passkey-login", assertion)).status, 403);
+  assert.equal((await visit("/api/admin/site")).status, 200);
+  const events = await db.list("securityEvents");
+  assert.ok(
+    events.some(
+      (row) => row.event === "admin.role" && row.outcome === "success" && row.detail === "support",
+    ),
+  );
+  assert.ok(events.some((row) => row.event === "admin.backup" && row.outcome === "success"));
+  assert.ok(events.some((row) => row.event === "admin.tier" && row.outcome === "success"));
+  assert.ok(!JSON.stringify(events).includes(password));
+  await api("auth/logout-all", {});
+  switchSession(staffJar);
+  assert.equal((await visit("/api/progress")).status, 401);
+  jar.clear();
   const guestPage = await visit("/?qa-temp=guest");
   assert.match(guestPage.body, /Sample guest banner/);
   assert.doesNotMatch(guestPage.body, /Sample member banner/);

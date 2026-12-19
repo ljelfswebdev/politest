@@ -115,53 +115,61 @@
 }
 
 .study-dock {
-  position: fixed;
-  bottom: calc(clamp(12px, 2vw, 24px) + env(safe-area-inset-bottom));
-  right: calc(clamp(12px, 2vw, 24px) + env(safe-area-inset-right));
-  z-index: 45;
+  display: flex;
 }
 .study-trigger {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  min-height: 46px;
-  padding: 0.5rem 0.84rem;
-  font-size: 0.92rem;
-  font-weight: 800;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--color-line);
+  border-radius: 0.8rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  border: 1px solid #ffffff45;
-  border-radius: 40px;
-  background: var(--color-navy);
-  color: white;
-  box-shadow: 0 5px 24px #08251e33;
-  transition:
-    background 0.2s,
-    transform 0.2s;
 }
 .study-trigger:hover {
-  background: var(--color-brand);
-  transform: translateY(-2px);
-}
-.study-trigger svg {
-  color: var(--color-tertiary);
+  background: var(--color-tint);
 }
 .study-trigger[data-running="true"] {
-  border-color: var(--color-tertiary);
-  box-shadow:
-    0 0 0 2px var(--color-tertiary),
-    0 5px 24px #08251e33;
+  background: var(--color-navy);
+  color: white;
+}
+@media (width < 32rem) {
+  .study-trigger span {
+    display: none;
+  }
+}
+@media (width >= 32rem) {
+  .study-trigger[data-running="true"] {
+    padding-inline: 0.65rem;
+  }
+}
+@media (width < 23.5rem) {
+  .site-header .site-bar > a {
+    font-size: 1.13rem;
+  }
+  .site-header .site-bar .btn-small {
+    padding-inline: 0.5rem;
+    font-size: 0.8rem;
+  }
+  .site-header .site-bar > div {
+    gap: 0.25rem;
+  }
 }
 .study-popover {
   position: absolute;
-  bottom: calc(100% + 0.8rem);
-  right: 0;
+  top: calc(100% + 0.5rem);
+  right: max(1rem, (100vw - 1160px) / 2);
+  z-index: 4;
   width: min(340px, calc(100vw - 32px));
   border-radius: 1rem;
   box-shadow: 0 15px 50px #08251e35;
   max-height: calc(100dvh - 120px);
   overflow: auto;
   overscroll-behavior: contain;
-  transform-origin: bottom right;
+  transform-origin: top right;
   transition:
     transform 0.25s cubic-bezier(0.2, 0.8, 0.26, 1.05),
     opacity 0.18s;
@@ -176,13 +184,4 @@
     transform 0.22s,
     opacity 0.18s,
     visibility 0s linear 0.22s;
-}
-html:has(.study-dock) {
-  scroll-padding-bottom: 5rem;
-}
-body:has(.study-dock) footer {
-  padding-bottom: 5.5rem;
-}
-body:has(.study-dock) > main {
-  padding-bottom: 5.5rem;
 }

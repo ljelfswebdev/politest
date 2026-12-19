@@ -1,6 +1,6 @@
 import { RequestError } from "../request-error.js";
 import { validateExamQuestion } from "./validation.js";
-import { studioLabels } from "./studio-labels.js";
+import { coachingLabels, studioLabels } from "./studio-labels.js";
 
 export function fingerprint(value) {
   return String(value)
@@ -99,6 +99,10 @@ export function validateStudio({ fields }) {
     }
   }
   for (const key of Object.keys(studioLabels)) requireValid(clean(studio[key]), "studio." + key);
+  const coachingKeys = Object.keys(coachingLabels);
+  if (coachingKeys.some((key) => Object.hasOwn(studio, key))) {
+    for (const key of coachingKeys) requireValid(clean(studio[key], 200), "studio." + key);
+  }
   requireValid(studio.archiveTitle.includes("{year}"), "archiveTitle");
   requireValid(
     /^[1-9]\d{0,2},\d{2} €$/.test(pricing.monthlyPrice) &&

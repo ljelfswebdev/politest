@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Icon from "../ui/Icon";
+import { readPublished, revision } from "@/lib/admin/catalogue";
 import SiteEditor from "./SiteEditor";
 import { cloudReady } from "@/lib/admin/media";
 import { siteDocument, formEditorData } from "@/lib/admin/site";
@@ -107,6 +108,25 @@ export default async function Pages({ base, lang, id, section, query }) {
     return (
       <p>{en ? "Import the exam catalogue first." : "Importa primero el catálogo del examen."}</p>
     );
+  const objectives = {};
+  if (site.fields.studio && (id === "diagnostico" || id === "tests")) {
+    const { lessons } = await readPublished();
+    const questions = id === "diagnostico" ? site.diagnostic : site.fields.diagnostics.flat();
+    const topics = new Set(questions.map((q) => q.topicId));
+    await Promise.all(
+      lessons
+        .filter((t) => topics.has(t.id))
+        .map(async (topic) => {
+          const pack = await revision(topic.hash);
+          objectives[topic.id] = Object.fromEntries(
+            Object.entries(pack.topic.objectives).map(([key, text]) => [
+              key,
+              key + " · " + text.es,
+            ]),
+          );
+        }),
+    );
+  }
   const initial = Object.fromEntries(
     page[4].map((k) => [k, k === "diagnostic" ? site.diagnostic : site.fields[k]]),
   );
@@ -133,6 +153,7 @@ export default async function Pages({ base, lang, id, section, query }) {
         listing={page[5]}
         version={site.v}
         ready={cloudReady()}
+        objectives={objectives}
         diagnosticPage={site.fields.diagnosticPage}
       />
     </>

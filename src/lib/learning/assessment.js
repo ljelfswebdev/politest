@@ -87,7 +87,7 @@ export function publicQuestion(q) {
     replacements: q.replacements,
   };
 }
-export function correction(q, value) {
+export function correction(q, value, discarded = []) {
   const correct = check(q, value);
   return {
     correct,
@@ -107,7 +107,14 @@ export function correction(q, value) {
       : undefined,
     answer: solution(q),
     reasoning: q.options?.some((o) => o.reason)
-      ? q.options.map((o) => ({ text: o.text, reason: o.reason, correct: o.id === q.answer }))
+      ? q.options.map((o, i) => ({
+          letter: String.fromCharCode(65 + i),
+          text: o.text,
+          reason: o.reason,
+          correct: o.id === q.answer,
+          selected: o.id === value,
+          discarded: discarded.includes(o.id),
+        }))
       : undefined,
     given: answerText(q, value) || "Sin responder",
     feedback: q.feedback,
@@ -132,6 +139,21 @@ export function applyChange(a, input) {
   const q = a.questions[index];
   if (!Number.isInteger(index) || !q) throw new RequestError("Pregunta incorrecta.");
   const id = q.id;
+  if (input.discarded !== undefined && !a.checked[id]) {
+    const ids = input.discarded;
+    if (
+      !a.practice ||
+      !q.options ||
+      !Array.isArray(ids) ||
+      ids.length > q.options.length ||
+      new Set(ids).size !== ids.length ||
+      !ids.every((key) => q.options.some((o) => o.id === key))
+    ) {
+      throw new RequestError("Revisa las opciones descartadas.", 422);
+    }
+    a.discarded ??= {};
+    a.discarded[id] = ids;
+  }
   if (typeof flag === "boolean") a.flags[id] = flag;
   if (hint && a.practice && a.stage === "easy" && !a.checked[id]) a.assisted[id] = true;
   if (value !== undefined && !a.checked[id]) {
@@ -168,6 +190,7 @@ export function project(a) {
       return question;
     }),
     flags: a.flags,
+    discarded: a.discarded || {},
     answers: a.answers,
     v: a.v,
     practice: a.practice,
@@ -181,7 +204,7 @@ export function project(a) {
     corrections: Object.fromEntries(
       a.questions
         .filter((q) => a.checked[q.id] && a.practice)
-        .map((q) => [q.id, correction(q, a.answers[q.id])]),
+        .map((q) => [q.id, correction(q, a.answers[q.id], a.discarded?.[q.id])]),
     ),
   };
 }

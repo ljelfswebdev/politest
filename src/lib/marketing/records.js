@@ -32,7 +32,7 @@ export async function record(kind, id, env, version = undefined) {
   return doc;
 }
 
-export async function saveLead(input, env, now) {
+export async function saveLead(input, env, now, source = "manual") {
   const url = website(input.url);
   const id = leadKey(url);
   const version = number(input.version, Number.MAX_SAFE_INTEGER);
@@ -54,7 +54,12 @@ export async function saveLead(input, env, now) {
     !old?.permission || old.email === email || permission !== old.permission,
     "Actualiza el permiso al cambiar de dirección.",
   );
+  const instagram = line(input.instagram, 150);
+  check(!instagram || /^https:\/\/(?:www\.)?instagram\.com\/[a-z0-9._]{1,30}\/?$/i.test(instagram));
   const lead = {
+    instagram,
+    code: "gc-" + id.slice(0, 16),
+    commission: number(input.commission ?? 0, 100),
     _id: id,
     url,
     name: line(input.name, 110, true),
@@ -72,7 +77,7 @@ export async function saveLead(input, env, now) {
           ? old.permittedAt
           : now
         : null,
-    source: old?.source || "manual",
+    source: old?.source || source,
   };
   check(
     stage === "research" || stage === "closed" || stage === "blocked" || canContact(lead),

@@ -34,13 +34,23 @@ export function stageResult(history, topic, stage) {
 }
 export const complete = (history, id) => stageList.every((s) => stageResult(history, id, s).done);
 export function reviewQueue(history) {
+  return reviewProgress(history).queue;
+}
+
+export function reviewProgress(history) {
+  const seen = new Set();
+  const retained = new Map();
   const queue = new Map();
   for (const a of history.filter((a) => a.submitted).sort((a, b) => a.submitted - b.submitted)) {
-    const missed = new Set(a.results.filter((r) => r.correct === false).map((r) => r.key));
+    const missed = new Set(
+      a.results.filter((r) => r.correct === false && !r.blank).map((r) => r.key),
+    );
     const processed = new Set();
     for (const item of a.results) {
+      if (item.blank || item.open) continue;
       const prior = queue.get(item.key);
       if (item.correct === false) {
+        retained.delete(item.key);
         queue.set(item.key, {
           ...item,
           count: (prior?.count || 0) + 1,
@@ -51,12 +61,14 @@ export function reviewQueue(history) {
       } else if (
         prior &&
         item.correct &&
-        !a.usedHints &&
+        !(item.assisted ?? a.usedHints) &&
+        !seen.has(item.id) &&
         !missed.has(item.key) &&
         !processed.has(item.key) &&
         prior.due <= a.submitted
       ) {
         processed.add(item.key);
+        if (prior.interval > 0) retained.set(item.key, { attempt: a._id, topic: item.topic });
         if (prior.interval >= 3) queue.delete(item.key);
         else
           queue.set(item.key, {
@@ -66,8 +78,12 @@ export function reviewQueue(history) {
           });
       }
     }
+    for (const row of a.results) if (row.id) seen.add(row.id);
   }
-  return [...queue.values()].sort((a, b) => a.due - b.due || b.count - a.count);
+  return {
+    queue: [...queue.values()].sort((a, b) => a.due - b.due || b.count - a.count),
+    retained,
+  };
 }
 export function comparable(history) {
   const rows = history.filter((a) => a.submitted && a.score?.total && !a.usedHints);

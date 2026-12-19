@@ -13,7 +13,13 @@ export function connections(env = process.env) {
     live,
     allowed,
     ai: allowed && !!env.POLITEST_MARKETING_OPENAI_KEY,
-    cron: allowed && !!env.CRON_SECRET,
+    cron: allowed && (env.CRON_SECRET?.length || 0) >= 32,
+    instagram:
+      allowed &&
+      !!env.POLITEST_INSTAGRAM_TOKEN &&
+      /^\d+$/.test(env.POLITEST_INSTAGRAM_USER_ID || "") &&
+      env.SITE_ACCESS_REQUIRED !== "1" &&
+      !env.SITE_ACCESS_SHA256,
   };
 }
 
@@ -80,6 +86,7 @@ export function counters(settings, now) {
     day,
     month,
     week,
+    prospects: old.day === day ? old.prospects || 0 : 0,
     today: old.day === day ? old.today : 0,
     spent: old.month === month ? old.spent : 0,
     articles: old.week === week ? old.articles : 0,
@@ -108,7 +115,11 @@ export async function configure(actor, input, env = process.env, now = Date.now(
       check(typeof input.enabled === "boolean");
       const ready = connections(env);
       if (input.enabled) {
-        check(ready.cron, "Falta la conexión de producción.", 409);
+        check(ready.cron && ready.ai, "Falta la conexión de producción.", 409);
+        if (current.paused) {
+          check(!current.enabled && input.resume === true, "Confirma la reanudación.", 409);
+          next.paused = false;
+        }
         next.started = now;
       }
       next.enabled = input.enabled;
@@ -119,7 +130,7 @@ export async function configure(actor, input, env = process.env, now = Date.now(
       check(input.action === "preferences");
       Object.assign(next, {
         focus: line(input.focus, 120),
-        daily: number(input.daily, 1000),
+        daily: number(input.daily, 50),
         monthly: number(input.monthly, 1000),
         articles: number(input.articles, 2),
       });
@@ -147,7 +158,8 @@ export function assertActive(settings, env, ai = false) {
 // A lost response or process crash keeps its reservation until the period expires.
 export async function reserve(kind, env, now) {
   const token = randomUUID();
-  const cost = 20000;
+  const research = kind === "research";
+  const cost = research ? 100000 : 20000;
   const saved = await update("settings", id(env), (current) => {
     assertActive(current, env, true);
     const usage = counters(current, now);
@@ -156,6 +168,10 @@ export async function reserve(kind, env, now) {
       "Presupuesto insuficiente para reservar esta solicitud.",
       409,
     );
+    if (research) {
+      check(usage.prospects < 10, "Límite diario de investigación alcanzado.", 409);
+      usage.prospects += 10;
+    }
     if (kind === "article") {
       check(usage.articles < current.articles, "Límite semanal de artículos alcanzado.", 409);
       usage.articles++;

@@ -27,10 +27,19 @@ export function report(history, now, zone) {
   }
   const unique = new Map();
   for (const a of done
-    .filter((a) => a.exam && a.mode === "paper" && !a.usedHints && Number.isFinite(a.score.net))
+    .filter(
+      (a) =>
+        a.exam && a.mode === "paper" && !a.usedHints && !a.repeat && Number.isFinite(a.score.net),
+    )
     .sort((a, b) => a.submitted - b.submitted)) {
     if (!unique.has(a.source))
-      unique.set(a.source, { id: a._id, net: a.score.net, date: a.localDay, title: a.title });
+      unique.set(a.source, {
+        id: a._id,
+        net: a.score.net,
+        date: a.localDay,
+        title: a.title,
+        minutes: a.timed ? Math.round((a.deadline - a.started) / 60000) : 0,
+      });
   }
   return {
     current: week(done.filter((a) => a.localDay >= start)),
@@ -41,7 +50,7 @@ export function report(history, now, zone) {
 export function dailyPlan(history, lessons, user, now) {
   const allowed = lessons.filter((l) => l.level === "Examen" && permitted(l, user));
   const byId = new Map(allowed.map((t) => [t.id, t]));
-  const due = reviewQueue(history)
+  const due = reviewQueue(history.filter((a) => permitted(a, user)))
     .filter((q) => q.due <= now && byId.has(q.topic))
     .sort((a, b) => b.count - a.count);
   const scores = new Map();
@@ -50,7 +59,7 @@ export function dailyPlan(history, lessons, user, now) {
     .filter((a) => a.submitted && !a.usedHints && permitted(a, user))
     .sort((a, b) => b.submitted - a.submitted)) {
     for (const r of a.results || []) {
-      if (!byId.has(r.topic) || distinct.has(r.id) || r.open) continue;
+      if (!byId.has(r.topic) || distinct.has(r.id) || r.open || r.blank) continue;
       distinct.add(r.id);
       const s = scores.get(r.topic) || { id: r.topic, count: 0, hits: 0 };
       s.count++;
@@ -75,6 +84,15 @@ export function dailyPlan(history, lessons, user, now) {
   ))
     push(t.id, "fresh");
   return {
+    dueRule:
+      due[0]?.objective && due[0].attempt
+        ? {
+            attempt: due[0].attempt,
+            topic: due[0].topic,
+            objective: due[0].objective,
+            revision: byId.get(due[0].topic).hash,
+          }
+        : null,
     tasks: priorities.slice(0, 3),
     levels: ranked.map((s) => ({
       ...s,
@@ -127,6 +145,8 @@ export async function saveStudy(user, body, now = Date.now()) {
   }
   const u = await update("users", user._id, (current) => {
     if (!current.active) fail();
+    if (action === "weeklyGoal" && [1, 2, 3, 4, 5].includes(body.goal))
+      return { ...current, weeklyReviews: body.goal };
     if (action === "minutes" && minuteChoices.includes(body.minutes))
       return { ...current, studyMinutes: body.minutes };
     if (action === "consent" && typeof body.allow === "boolean")

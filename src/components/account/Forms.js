@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmationDialog, SessionControls, PasskeyButton } from "./Security";
 import { track } from "@/components/Campaign";
 import { useLanguage } from "../ui/Language";
 import Link from "@/components/SiteLink";
@@ -23,13 +24,21 @@ export function Form({
     e.preventDefault();
     if (state.busy) return;
     const values = Object.fromEntries(new FormData(e.currentTarget));
+    if (path === "auth/delete") {
+      if (!window.confirm("¿Eliminar tu cuenta y todos tus intentos de forma permanente?")) return;
+      values.confirmed = true;
+    }
     set({ busy: true });
     try {
-      const result = await request(path, { ...values, ...data });
+      const input = { ...values, ...data };
+      if (path === "auth/reset" || path === "auth/verify")
+        input.token ||= new URLSearchParams(location.hash.slice(1)).get("token");
+      const result = await request(path, input);
       if (path === "auth/register") track("register");
       if (result.next || result.url) {
         const destination = result.next || result.url;
-        if (path === "auth/reset" || path === "auth/verify") location.replace(destination);
+        if (["auth/reset", "auth/verify", "auth/logout", "auth/delete"].includes(path))
+          location.replace(destination);
         else location.assign(destination);
         return;
       }
@@ -86,7 +95,7 @@ function PasswordInput({ id, name, label, current = false }) {
       label={label}
       required
       value={value}
-      minLength={current ? 1 : 10}
+      minLength={current ? 1 : 15}
       autoComplete={current ? "current-password" : "new-password"}
       onChange={setValue}
     />
@@ -100,7 +109,7 @@ function NewPasswordFields() {
       <PasswordInput
         id="new-password"
         name="password"
-        label={t("Nueva contraseña (mínimo 10 caracteres)")}
+        label={t("Nueva contraseña (mínimo 15 caracteres)")}
       />
       <PasswordInput
         id="confirm-password"
@@ -179,6 +188,15 @@ export function Access({ action, next, token, staff = false, mailReady, copy, re
           data={{ next, token, staff }}
           variant="gold"
         >
+          {(signIn || register || action === "forgot") && (
+            <input
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="hidden"
+            />
+          )}
           {register && (
             <label className="field">
               Nombre
@@ -196,7 +214,7 @@ export function Access({ action, next, token, staff = false, mailReady, copy, re
               id="password"
               name="password"
               current={signIn}
-              label={signIn ? t("Contraseña") : "Contraseña (mínimo 10 caracteres)"}
+              label={signIn ? t("Contraseña") : "Contraseña (mínimo 15 caracteres)"}
             />
           )}
           {action === "reset" && <NewPasswordFields />}
@@ -225,6 +243,7 @@ export function Access({ action, next, token, staff = false, mailReady, copy, re
           Solicitar otro enlace
         </Link>
       )}
+      {staff && signIn && <PasskeyButton action="login" next={next} />}
       {!staff && (
         <p className="border-t border-line pt-5 text-center">
           {signIn ? "¿Aún no tienes cuenta? " : "¿Ya tienes cuenta? "}
@@ -297,12 +316,16 @@ export function Profile({ profile, profiles, mailReady }) {
           </div>
         </Form>
       </div>
-      <ChangePassword email={profile.email} />
+      {profile.verified && <ChangePassword email={profile.email} />}
+      <SessionControls sessions={profile.sessions} passkeys={profile.passkeys} />
+      {profile.passkeys !== undefined && <ConfirmationDialog />}
       <div className="panel grid justify-items-start gap-4">
         <h2 className="h4">Tus datos</h2>
-        <a href="/api/progress?export=1" download className="text-link">
-          Descargar mis datos
-        </a>
+        {profile.verified && (
+          <a href="/api/progress?export=1" download className="text-link">
+            Descargar mis datos
+          </a>
+        )}
         <details>
           <summary className="font-bold text-error">Eliminar mi cuenta</summary>
           <div className="mt-4">

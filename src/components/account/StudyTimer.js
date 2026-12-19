@@ -1,12 +1,11 @@
 "use client";
 import { useEffect, useState, createContext, useContext, useRef } from "react";
-import { usePathname } from "next/navigation";
+
 import Icon from "../ui/Icon";
 const timerKey = "politest:study-timer";
 import { initialTimer, restoreTimer, remaining, setMinutes, time } from "@/lib/learning/timer";
 const TimerState = createContext(null);
 export function TimerProvider({ children }) {
-  const path = usePathname();
   const [t, set] = useState(initialTimer);
   useEffect(() => {
     try {
@@ -35,14 +34,9 @@ export function TimerProvider({ children }) {
   function reset(minutes, mode = t.mode) {
     update(setMinutes(t, minutes, mode));
   }
-  return (
-    <TimerState.Provider value={{ t, update, reset }}>
-      {children}
-      <TimerDock key={path} />
-    </TimerState.Provider>
-  );
+  return <TimerState.Provider value={{ t, update, reset }}>{children}</TimerState.Provider>;
 }
-function TimerDock() {
+export function TimerDock() {
   const { t } = useContext(TimerState);
   const [open, show] = useState(false);
   const [mounted, mount] = useState(false);
@@ -85,7 +79,7 @@ function TimerDock() {
         }}
       >
         <Icon name={open ? "down" : "clock"} size={20} />
-        <span>{time(t)}</span>
+        {t.until && <span>{time(t)}</span>}
       </button>
       <div
         id="study-panel"

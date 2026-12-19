@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import SelectField from "@/components/ui/SelectField";
+import { Overview, Inbox, Growth } from "./MarketingGrowth";
 import { request } from "@/lib/client";
 
 const primary = "btn btn-small btn-primary",
@@ -42,7 +43,9 @@ function Editor({ doc, run, lang, ready, origin, select }) {
   const stage = {
     draft: t("Draft", "Borrador"),
     approved: t("Approved", "Aprobado"),
-    posted: t("Posted manually", "Publicado manualmente"),
+    posted: t("Published", "Publicado"),
+    posting: t("Publishing", "Publicando"),
+    uncertain: t("Check Instagram before retrying", "Comprueba Instagram antes de reintentar"),
     transferred: t("Sent to Blog", "En el blog"),
   };
   const link =
@@ -227,8 +230,20 @@ function Editor({ doc, run, lang, ready, origin, select }) {
               </button>
             )}
             {doc.state === "approved" && social && (
+              <>
+                {ready.instagram && ready.running && (
+                  <button className={primary} onClick={() => run({ ...ref, action: "instagram" })}>
+                    {t("Publish now on Instagram", "Publicar ahora en Instagram")}
+                  </button>
+                )}
+                <button className={secondary} onClick={() => run({ ...ref, action: "posted" })}>
+                  {t("Mark as posted", "Marcar como publicado")}
+                </button>
+              </>
+            )}
+            {["uncertain", "posting"].includes(doc.state) && (
               <button className={secondary} onClick={() => run({ ...ref, action: "posted" })}>
-                {t("Mark as posted", "Marcar como publicado")}
+                {t("Confirmed on Instagram", "Confirmado en Instagram")}
               </button>
             )}
             {doc.state === "approved" && kind === "article" && (
@@ -271,6 +286,19 @@ function Partners({ run, data, t }) {
         <button className={primary} onClick={() => pick("")}>
           {t("Add partner", "Añadir entidad")}
         </button>
+        <button
+          className={secondary}
+          disabled={!data.ready.running || !data.ready.ai || data.usage.prospects >= 10}
+          onClick={() => run({ action: "research" })}
+        >
+          {t("Research academies and accounts", "Buscar academias y perfiles")}
+        </button>
+        <p className="text-sm">
+          {t(
+            "Public sources only. Verify the course and get permission before contact.",
+            "Solo fuentes públicas. Verifica el curso y solicita permiso antes de contactar.",
+          )}
+        </p>
         {data.leads.map((row) => (
           <button
             className="border-t border-line py-3 text-left"
@@ -295,6 +323,7 @@ function Partners({ run, data, t }) {
           run(
             {
               ...Object.fromEntries(new FormData(e.currentTarget)),
+              commission: Number(new FormData(e.currentTarget).get("commission")),
               action: "lead",
               id,
               version: lead.v || 0,
@@ -328,11 +357,47 @@ function Partners({ run, data, t }) {
           }}
         />
         {field("next", t("Next action date", "Próxima acción"), lead, 0, false, { type: "date" })}
+        {field("instagram", "Instagram", lead, 0, false, {
+          type: "url",
+          placeholder: "https://www.instagram.com/…",
+        })}
+        {field(
+          "commission",
+          t("Estimated commission (%)", "Comisión estimada (%)"),
+          { commission: lead.commission || 0 },
+          0,
+          false,
+          { type: "number", min: 0, max: 100 },
+        )}
         {field("notes", t("Notes", "Notas"), lead, 4)}
+        {lead.url && (
+          <div className="flex flex-wrap gap-3">
+            <a className="text-link" href={lead.url} target="_blank" rel="noreferrer">
+              {t("Check source", "Ver fuente")}
+            </a>
+            {lead.instagram && (
+              <a className="text-link" href={lead.instagram} target="_blank" rel="noreferrer">
+                Instagram
+              </a>
+            )}
+          </div>
+        )}
+        {lead.permittedAt && !["blocked", "closed"].includes(lead.stage) && (
+          <button
+            type="button"
+            disabled={!data.ready.ai || !data.ready.running}
+            className={secondary}
+            onClick={() => run({ action: "compose", id, version: lead.v })}
+          >
+            {t("Draft collaboration for inbox", "Preparar colaboración en la bandeja")}
+          </button>
+        )}
         <button className={primary}>{t("Save partner", "Guardar entidad")}</button>
         {lead._id && !["closed", "blocked"].includes(lead.stage) && (
           <p className="text-sm wrap-anywhere">
-            {data.origin + "/diagnostico?utm_source=partner&utm_campaign=" + lead._id}
+            {data.origin +
+              "/diagnostico?utm_source=partner&utm_campaign=" +
+              (lead.code || lead._id)}
           </p>
         )}
       </form>
@@ -341,7 +406,7 @@ function Partners({ run, data, t }) {
 }
 export default function Marketing({ data, lang }) {
   const t = (en, es) => (lang === "en" ? en : es);
-  const [page, show] = useState("calendar"),
+  const [page, show] = useState("home"),
     [id, pick] = useState(data.docs[0]?.id || ""),
     [filter, choose] = useState("all"),
     [draft, fill] = useState(blank);
@@ -352,19 +417,40 @@ export default function Marketing({ data, lang }) {
     { settings: s, ready, usage } = data;
   const doc = data.docs.find((d) => d.id === id) || draft;
   const sections = {
-    calendar: t("Calendar", "Calendario"),
+    home: t("Dashboard", "Resumen"),
+    calendar: t("Campaigns", "Campañas"),
+    growth: t("Instagram growth", "Crecimiento en Instagram"),
+    inbox: t("Outreach", "Mensajes"),
     partners: t("Partnerships", "Colaboraciones"),
-    metrics: t("Campaigns", "Campañas"),
+    metrics: t("Conversions", "Conversiones"),
     jobs: t("Assistant and jobs", "Asistente y tareas"),
   };
   async function run(input, done) {
     if (busy || pending) return;
+    if (
+      ((input.action === "toggle" && input.enabled) ||
+        (input.action === "pause" && !input.paused && s.enabled)) &&
+      !window.confirm(
+        t(
+          "Start the marketing assistant? Drafts and research can use the AI budget. Publications and partner messages still need approval.",
+          "¿Activar el asistente? Los borradores y las búsquedas pueden consumir el presupuesto de IA. Las publicaciones y los mensajes a entidades siguen requiriendo aprobación.",
+        ),
+      )
+    )
+      return;
     wait(true);
     set("");
     try {
       const res = await request("admin/marketing", input);
       done?.(res);
-      set(t("Done", "Hecho"));
+      if (res.href?.startsWith("mailto:")) window.location.href = res.href;
+      set(
+        res.state === "failed"
+          ? t("Some tasks failed. Check the job log.", "Hay tareas fallidas. Revisa el historial.")
+          : res.found != null
+            ? t("New prospects", "Nuevos contactos") + " · " + res.found
+            : t("Done", "Hecho"),
+      );
       transition(() => router.refresh());
     } catch (err) {
       set(err.message);
@@ -394,11 +480,25 @@ export default function Marketing({ data, lang }) {
         {busy || pending
           ? "…"
           : notice ||
-            t(
-              "Drafts only. Instagram is disconnected.",
-              "Solo borradores. Instagram está desconectado.",
-            )}
+            (ready.running
+              ? t(
+                  "Running · Review required for every post",
+                  "En marcha · Revisión de cada publicación",
+                )
+              : t("Marketing off · Drafts only", "Marketing desactivado · Solo borradores"))}
       </div>
+      {page === "home" && (
+        <Overview
+          {...{ data, run, t, show }}
+          open={(d) => {
+            choose("all");
+            pick(d.id);
+            show("calendar");
+          }}
+        />
+      )}
+      {page === "inbox" && <Inbox {...{ data, run, t }} />}
+      {page === "growth" && <Growth {...{ data, run, t }} />}
       {page === "calendar" && (
         <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(245px,0.55fr)_minmax(0,1fr)]">
           <div className="panel grid gap-3">
@@ -477,6 +577,7 @@ export default function Marketing({ data, lang }) {
                         "Registrations",
                         "Returns",
                         "Plus",
+                        "Paid",
                       ]
                     : [
                         "Origen",
@@ -487,6 +588,7 @@ export default function Marketing({ data, lang }) {
                         "Altas",
                         "Retornos",
                         "Plus",
+                        "Pagos",
                       ]
                   ).map((k) => (
                     <th key={k}>{k}</th>
@@ -505,6 +607,7 @@ export default function Marketing({ data, lang }) {
                       "register",
                       "return",
                       "plus",
+                      "buyers",
                     ].map((k) => (
                       <td key={k}>{row[k]}</td>
                     ))}
@@ -560,7 +663,7 @@ export default function Marketing({ data, lang }) {
                 s,
                 0,
                 true,
-                { type: "number", min: 0, max: 1000 },
+                { type: "number", min: 0, max: 50 },
               )}
               {field(
                 "monthly",
@@ -579,10 +682,21 @@ export default function Marketing({ data, lang }) {
             </form>
             <button
               className={primary}
-              disabled={!s.enabled && !ready.cron}
-              onClick={() => run({ action: "toggle", enabled: !s.enabled, revision: s.revision })}
+              disabled={!s.enabled && (!ready.cron || !ready.ai)}
+              onClick={() =>
+                run({
+                  action: "toggle",
+                  enabled: !s.enabled,
+                  resume: !s.enabled && s.paused,
+                  revision: s.revision,
+                })
+              }
             >
-              {s.enabled ? t("Stop jobs", "Detener tareas") : t("Enable jobs", "Activar tareas")}
+              {s.enabled
+                ? t("Stop jobs", "Detener tareas")
+                : s.paused
+                  ? t("Resume and launch", "Reanudar e iniciar")
+                  : t("Launch", "Iniciar")}
             </button>
             <button
               className={secondary}
@@ -627,6 +741,30 @@ export default function Marketing({ data, lang }) {
                 <p>
                   {r.topic} · {r.design} · {r.level}
                 </p>
+                {r.errors?.length > 0 && <p role="alert">{r.errors.join(" · ")}</p>}
+                {r.found != null && (
+                  <p>
+                    {t("New prospects", "Nuevos contactos")} · {r.found}
+                  </p>
+                )}
+                {r.report && (
+                  <p>
+                    {r.report.visits} {t("visits", "visitas")} · {r.report.registrations}{" "}
+                    {t("registrations", "altas")} · {r.report.buyers} {t("payments", "pagos")} · €
+                    {(r.report.gross / 100).toFixed(2)} MRR
+                  </p>
+                )}
+                {r.article && (
+                  <button
+                    className="text-link"
+                    onClick={() => {
+                      pick(r.article);
+                      show("calendar");
+                    }}
+                  >
+                    {t("Review article", "Revisar artículo")}
+                  </button>
+                )}
                 {r.draftId && (
                   <button
                     className="text-link justify-self-start"

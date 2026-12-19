@@ -58,7 +58,7 @@ const email = {
 };
 const env = {
   VERCEL_ENV: "production",
-  CRON_SECRET: "fixture",
+  CRON_SECRET: "f".repeat(32),
   POLITEST_MARKETING: "enabled",
   POLITEST_MARKETING_OPENAI_KEY: "fixture",
   AUTH_SECRET: "a".repeat(36),
@@ -296,12 +296,22 @@ test("automation starts off, reserves in advance, can pause and runs at most onc
   const fake = async () =>
     Response.json({
       usage: { input_tokens: 100, output_tokens: 50 },
-      output: [{ content: [{ type: "output_text", text: JSON.stringify({ title: "Test" }) }] }],
+      output: [
+        {
+          content: [
+            {
+              type: "output_text",
+              text: JSON.stringify({ title: "Test", body: "Test", summary: "Test" }),
+            },
+          ],
+        },
+      ],
     });
   const draft = await suggest({ kind: "article", topic: "test", level: "basic" }, env, now, fake);
   assert.equal(draft.title, "Test");
   assert.equal(counters(await control(env), now).today, 300);
-  const results = await Promise.all([daily(env, now), daily(env, now)]);
+  const offline = { ...env, POLITEST_MARKETING_OPENAI_KEY: "" };
+  const results = await Promise.all([daily(offline, now), daily(offline, now)]);
   assert.equal(results.filter((r) => r.skipped).length, 1);
   assert.equal(results.filter((r) => r.state === "ready").length, 1);
   await configure(admin, { action: "pause", paused: true }, env, now);

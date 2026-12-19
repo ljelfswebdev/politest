@@ -48,6 +48,11 @@ export function track(event) {
 function capture() {
   const path = location.pathname;
   track("visit");
+  if (
+    path === "/mi-cuenta/suscripcion" &&
+    new URLSearchParams(location.search).get("pago") === "pendiente"
+  )
+    track("buyers");
   if (path.startsWith("/intentos/")) track("start");
   if (path.startsWith("/resultados/")) track("finish");
 }

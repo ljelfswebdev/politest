@@ -9,6 +9,7 @@ import HomeExample from "@/components/HomeExample";
 import { formats } from "@/lib/learning/exercises";
 import { publicCatalogue, session, studyHistory } from "@/lib/auth";
 
+import WeeklyPlan from "@/components/account/WeeklyPlan";
 import { Daily } from "@/components/account/StudyActions";
 import { dailyPlan } from "@/lib/learning/study";
 import { requestTime } from "@/lib/clock";
@@ -44,6 +45,7 @@ export default async function Home() {
   const h = settings.homepage;
   const demos = settings.demos.slice(0, 3);
   const sample = demos[2];
+  const arrange = settings.demos.find((q) => q.type === "arrange");
   return (
     <>
       <StructuredData
@@ -59,6 +61,26 @@ export default async function Home() {
         next={next}
         resume={!user && history.some((a) => !a.submitted)}
       />
+      {!user && arrange && settings.studio?.demoNow && (
+        <div className="border-b border-line bg-surface">
+          <div className="container">
+            <details className="mx-auto max-w-2xl">
+              <summary className="cursor-pointer py-4 text-center font-bold text-secondary">
+                {settings.studio.demoNow} · {formats.arrange}
+              </summary>
+              <div className="pb-5">
+                <HomeExample
+                  type="arrange"
+                  demos={[arrange]}
+                  instructions={{ arrange: settings.instructions.arrange }}
+                >
+                  <p>{arrange.prompt}</p>
+                </HomeExample>
+              </div>
+            </details>
+          </div>
+        </div>
+      )}
       {user && settings.studio && (
         <Section spacing="small" layout="grid gap-4">
           <Daily
@@ -67,7 +89,8 @@ export default async function Home() {
             initial={user.studyMinutes || 15}
             beginner={!history.some((a) => a.submitted)}
           />
-          {nextPaper && (
+          <WeeklyPlan data={data} user={user} history={history} />
+          {nextPaper && !settings.studio.weeklyChallenge && (
             <Link className="text-link justify-self-start" href={"/simulacros/" + nextPaper.slug}>
               {settings.studio.nextPaper} · {nextPaper.title}
             </Link>

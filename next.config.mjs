@@ -1,25 +1,8 @@
 import { requiresSiteAccess } from "./src/lib/preview-access.js";
 
 const isDevelopment = process.env.NODE_ENV !== "production";
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://res.cloudinary.com",
-  "font-src 'self' data:",
-  "connect-src 'self' https://api.cloudinary.com",
-  "media-src 'self' https://res.cloudinary.com",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  "frame-src 'self'",
-  "worker-src 'self' blob:",
-].join("; ");
-
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: contentSecurityPolicy },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Referrer-Policy", value: "no-referrer" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
@@ -39,12 +22,18 @@ const securityHeaders = [
 
 const nextConfig = {
   devIndicators: false,
+  poweredByHeader: false,
   // Include CMS titles, descriptions and canonical links in the initial document head.
   htmlLimitedBots: /.*/,
   // Keep the main study routes compiled while moving between lessons in development.
   onDemandEntries: { maxInactiveAge: 30 * 60 * 1000, pagesBufferLength: 32 },
   serverExternalPackages: ["stripe", "@napi-rs/canvas", "@ffmpeg-installer/ffmpeg"],
   outputFileTracingIncludes: {
+    "/api/marketing/instagram/*": [
+      "./src/fonts/DM-Sans-*.ttf",
+      "./node_modules/@ffmpeg-installer/*/ffmpeg",
+      "./node_modules/@napi-rs/canvas-*/**/*.node",
+    ],
     "/api/admin/marketing/*": [
       "./src/fonts/DM-Sans-*.ttf",
       "./node_modules/@ffmpeg-installer/*/ffmpeg",

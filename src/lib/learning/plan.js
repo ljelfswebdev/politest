@@ -1,3 +1,4 @@
+import { rankedErrors } from "./coaching.js";
 import { stageList, stages } from "./constants.js";
 import { stageResult } from "./progress.js";
 import { permitted } from "../billing/access.js";
@@ -29,9 +30,7 @@ export function nextTask(history, lessons, user, settings) {
   const last = history.find((a) => a.topic);
   const allowed = lessons.filter((l) => permitted(l, user));
   if (settings.exam && ["diagnostic", "paper", "mixed"].includes(history[0].mode)) {
-    const missed = history[0].results?.find(
-      (r) => r.correct === false && allowed.some((t) => t.id === r.topic),
-    );
+    const missed = rankedErrors(history[0].results || [], allowed, user)[0]?.item;
     const recommended = allowed.find((t) => t.id === missed?.topic);
     if (recommended)
       return {
