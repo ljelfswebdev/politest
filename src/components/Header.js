@@ -243,25 +243,18 @@ export default function Header({ signedIn, nav, mobileLinks }) {
                 Mi cuenta
               </Link>
             ) : (
-              <>
-                <div className="hidden items-center gap-4 min-[72rem]:flex xl:gap-6">
-                  <Link
-                    href="/login"
-                    className="inline-flex min-h-11 items-center gap-2 font-bold hover:text-secondary"
-                  >
-                    <Icon name="user" size={19} />
-                    Iniciar sesión
-                  </Link>
-                  <Action size="small" variant="primary" href="/registro" icon={null}>
-                    Crear cuenta
-                  </Action>
-                </div>
-                <div className="min-[72rem]:hidden">
-                  <Action size="small" href="/diagnostico" icon={null}>
-                    Test gratis
-                  </Action>
-                </div>
-              </>
+              <div className="hidden items-center gap-4 min-[72rem]:flex xl:gap-6">
+                <Link
+                  href="/login"
+                  className="inline-flex min-h-11 items-center gap-2 font-bold hover:text-secondary"
+                >
+                  <Icon name="user" size={19} />
+                  Iniciar sesión
+                </Link>
+                <Action size="small" variant="primary" href="/registro" icon={null}>
+                  Crear cuenta
+                </Action>
+              </div>
             )}
             <div className="min-[72rem]:hidden">
               <button
