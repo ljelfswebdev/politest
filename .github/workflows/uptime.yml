@@ -1,0 +1,20 @@
+name: Production availability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      SITE_URL: ${{ vars.POLITEST_MONITOR_URL || 'https://politest-ingles.vercel.app' }}
+    steps:
+      - name: Verify HTTPS, availability and security headers
+        run: |
+          curl -fsSL --proto '=https' --proto-redir '=https' --max-time 20 --retry 2 -D headers -o home "$SITE_URL/"
+          grep -iq '<h1' home
+          grep -iq '^strict-transport-security:' headers
+          grep -iq '^x-frame-options: DENY' headers
+          grep -iq "^content-security-policy: .*script-src .*'nonce-" headers

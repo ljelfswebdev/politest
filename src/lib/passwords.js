@@ -1,3 +1,4 @@
+import { deployment } from "./deployment.js";
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -20,7 +21,7 @@ export async function screenPassword(password, send = fetch) {
   )
     throw weak;
   if (
-    (process.env.NODE_ENV !== "production" && process.env.VERCEL_ENV !== "production") ||
+    (process.env.NODE_ENV !== "production" && deployment() !== "production") ||
     process.env.POLITEST_DISABLE_EXTERNAL === "1"
   )
     return;

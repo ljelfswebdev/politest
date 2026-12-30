@@ -1,3 +1,4 @@
+import { deployment } from "./deployment.js";
 import mongoose from "mongoose";
 import { RequestError } from "./request-error.js";
 const state = (globalThis.politestDB ||= {});
@@ -9,7 +10,8 @@ export function databaseName(env = process.env) {
 }
 export async function dbConnect() {
   if (!process.env.MONGODB_URI) throw Error("MONGODB_URI missing");
-  if (process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview") {
+  const stage = deployment();
+  if (stage === "production" || stage === "preview") {
     const uri = process.env.MONGODB_URI;
     const params = new URLSearchParams(uri.split("?")[1]?.toLowerCase());
     if (
@@ -20,10 +22,7 @@ export async function dbConnect() {
       )
     )
       throw new Error("MongoDB requires verified TLS.");
-    if (
-      process.env.VERCEL_ENV === "preview" &&
-      !/^politest[_-]preview(?:[_-]|$)/.test(databaseName())
-    )
+    if (stage === "preview" && !/^politest[_-]preview(?:[_-]|$)/.test(databaseName()))
       throw new Error("Use a dedicated preview database.");
   }
   if (!state.pending) {

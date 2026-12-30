@@ -1,9 +1,8 @@
 import { alertOwner } from "../security-events.js";
 import { randomUUID } from "node:crypto";
 import { store, update } from "../db.js";
-import { RequestError } from "../request-error.js";
-import { mail, mailReady } from "../mail.js";
-import { siteUrl, requireUser } from "../auth.js";
+import { mail } from "../mail.js";
+import { requireUser } from "../require-user.js";
 import { fmt, monthlyPrice } from "../learning/constants.js";
 import { siteFields } from "../admin/site.js";
 import { cents, plusTerms } from "./periods.js";
@@ -15,43 +14,24 @@ import {
   tierOverride,
   hasSubscription,
 } from "./access.js";
-const config = process.env;
-const url = () => siteUrl() + "/mi-cuenta/suscripcion";
-const live = () => config.STRIPE_SECRET_KEY?.startsWith("sk_live_");
-// This edition supports manual grants only. Credentials cannot switch on billing.
-export const paymentsEnabled = false;
-export function billingReady() {
-  if (!paymentsEnabled || process.env.POLITEST_DEMO === "1") return false;
-  return !!(
-    config.STRIPE_PRICE_ID &&
-    config.STRIPE_PRODUCT_ID &&
-    config.STRIPE_WEBHOOK_SECRET &&
-    config.STRIPE_PORTAL_CONFIGURATION &&
-    mailReady() &&
-    (config.STRIPE_SECRET_KEY?.startsWith("sk_test_") ||
-      (live() &&
-        config.POLITEST_LIVE === "yes" &&
-        config.NODE_ENV === "production" &&
-        siteUrl().startsWith("https://")))
-  );
-}
-function ensure(ok, message = "No se ha podido verificar la suscripción.") {
-  if (!ok) throw new RequestError(message, 409);
-}
-export async function stripeClient() {
-  ensure(billingReady(), "Los pagos aún no están disponibles.");
-  const { default: Stripe } = await import(/* webpackIgnore: true */ "stripe");
-  return new Stripe(config.STRIPE_SECRET_KEY, {
-    apiVersion: "2025-11-17.clover",
-    maxNetworkRetries: 2,
-    timeout: 10000,
-  });
-}
+import { billingEvents } from "./config.js";
+import {
+  accountUrl as url,
+  checkoutParameters,
+  ensure,
+  live,
+  portalConfiguration,
+  stripeClient,
+  verifyPrices,
+} from "./provider.js";
+export { stripeClient };
+
 function stripeUrl(value, host) {
   const url = URL.canParse(value) && new URL(value);
   ensure(url && url.origin === "https://" + host && !url.username && !url.password);
   return url.href;
 }
+
 function customerOk(u, c) {
   ensure(
     !c.deleted &&
@@ -60,95 +40,140 @@ function customerOk(u, c) {
       c.livemode === live(),
   );
 }
-export async function checkout(user, stripe, period = "monthly") {
+
+function canBuy(user) {
   requireUser(user);
-  ensure(user.verifiedAt, "Verifica tu correo antes de contratar Plus.");
+  ensure(
+    user.active && user.role === "student" && user.verifiedAt,
+    "Verifica tu cuenta de alumno antes de contratar Plus.",
+  );
   ensure(
     tierOverride(user) === "auto",
     "El equipo gestiona tu acceso. No necesitas iniciar un pago.",
   );
-  ensure(!hasPaidPlus(user), "Ya tienes Plus.");
-  const client = stripe || (await stripeClient());
+  ensure(
+    !hasPaidPlus(user) &&
+      !hasSubscription(user) &&
+      !user.billing?.pending &&
+      !(user.billing?.lock > Date.now()),
+    "Ya hay una suscripción o un pago en curso.",
+  );
+}
+
+export async function checkout(user, stripe, period = "monthly") {
+  canBuy(user);
   const term = plusTerms.find((item) => item.period === period);
-  ensure(term && config[term.priceKey]);
+  ensure(term && process.env[term.priceKey]);
   const { pricing } = await siteFields();
   const displayed = period === "monthly" ? monthlyPrice(pricing) : pricing[period + "Price"];
   ensure(cents(displayed) === term.amount);
-  const p = await client.prices.retrieve(config[term.priceKey]);
-  ensure(
-    p.active && matchesTerm(p, term) && p.livemode === live() && p.tax_behavior !== "exclusive",
-  );
+  const client = stripe || (await stripeClient());
+  const prices = await verifyPrices(client);
+  const price = prices[plusTerms.indexOf(term)];
+  await portalConfiguration(client);
+  const attempt = randomUUID();
   let u = await update("users", user._id, (v) => {
+    canBuy(v);
     const b = v.billing || {};
-    ensure(
-      tierOverride(v) === "auto" &&
-        !hasPaidPlus(v) &&
-        !b.pending &&
-        !(b.lock > Date.now()) &&
-        !hasSubscription(v),
-      "Ya hay una suscripción o un pago en curso.",
-    );
     return {
       ...v,
-      billing: { ...b, lock: Date.now() + 90000, checkoutKey: b.checkoutKey || randomUUID() },
+      billing: {
+        ...b,
+        lock: Date.now() + 90000,
+        attempt,
+        checkoutKey: b.checkoutKey || randomUUID(),
+      },
     };
   });
-  let id = u.billing.customer;
   const metadata = { politestId: u._id };
-  if (!id) {
-    const c = await client.customers.create(
-      { email: u.email, metadata },
-      { idempotencyKey: "politest-user-" + u._id },
+  try {
+    let id = u.billing.customer;
+    if (!id) {
+      const customer = await client.customers.create(
+        { email: u.email, metadata },
+        { idempotencyKey: "politest-user-" + u._id },
+      );
+      id = customer.id;
+      u = await update("users", u._id, (v) => {
+        ensure(v.billing.attempt === attempt);
+        return { ...v, billing: { ...v.billing, customer: id } };
+      });
+    }
+    customerOk(u, await client.customers.retrieve(id));
+    const subs = await client.subscriptions.list({ customer: id, status: "all", limit: 100 });
+    ensure(
+      !subs.has_more &&
+        !subs.data.some((s) => !["canceled", "incomplete_expired"].includes(s.status)),
+      "Ya tienes una suscripción pendiente o activa.",
     );
-    id = c.id;
-    u = await update("users", u._id, (v) => ({ ...v, billing: { ...v.billing, customer: id } }));
-  }
-  customerOk(u, await client.customers.retrieve(id));
-  const subs = await client.subscriptions.list({ customer: id, status: "all", limit: 100 });
-  ensure(
-    !subs.has_more &&
-      !subs.data.some((s) => !["canceled", "incomplete_expired"].includes(s.status)),
-    "Ya tienes una suscripción pendiente o activa.",
-  );
-  const session = await client.checkout.sessions.create(
-    {
+    // A timeout can leave a hosted checkout open before its ID is stored.
+    const sessions = await client.checkout.sessions.list({
       customer: id,
-      mode: "subscription",
-      client_reference_id: u._id,
-      line_items: [{ price: p.id, quantity: 1 }],
-      subscription_data: { metadata },
-      metadata,
-      success_url: url() + "?pago=pendiente",
-      cancel_url: url() + "?pago=volver",
-    },
-    { idempotencyKey: "politest-" + u.billing.checkoutKey + "-" + p.id },
-  );
-  ensure(session.livemode === live());
-  const destination = stripeUrl(session.url, "checkout.stripe.com");
-  await update("users", u._id, (v) => ({
-    ...v,
-    billing: { ...v.billing, lock: 0, pending: session.id },
-  }));
-  return { url: destination };
+      status: "open",
+      limit: 1,
+    });
+    const existing = sessions.data[0];
+    const session =
+      existing ||
+      (await client.checkout.sessions.create(checkoutParameters(id, u._id, price.id, period), {
+        idempotencyKey: "politest-" + u.billing.checkoutKey,
+      }));
+    checkSession(u, session);
+    ensure(session.status === "open");
+    const destination = stripeUrl(session.url, "checkout.stripe.com");
+    await update("users", u._id, (v) => {
+      ensure(v.billing.attempt === attempt);
+      return { ...v, billing: { ...v.billing, lock: 0, attempt: null, pending: session.id } };
+    });
+    if (existing) return { next: "/mi-cuenta/suscripcion" };
+    return { url: destination };
+  } catch (error) {
+    await update("users", u._id, (v) => {
+      if (v.billing.attempt !== attempt) return;
+      return { ...v, billing: { ...v.billing, lock: 0, attempt: null } };
+    });
+    throw error;
+  }
 }
-export async function portal(user, cancel) {
+
+function checkSession(user, session) {
+  ensure(
+    session.customer === user.billing.customer &&
+      session.client_reference_id === user._id &&
+      session.mode === "subscription" &&
+      session.livemode === live(),
+  );
+}
+
+export async function pendingCheckout(user, abandon, client) {
+  const b = user.billing;
+  ensure(b?.pending && b.customer);
+  customerOk(user, await client.customers.retrieve(b.customer));
+  const session = await client.checkout.sessions.retrieve(b.pending);
+  checkSession(user, session);
+  if (session.status === "open") {
+    if (!abandon) {
+      ensure(tierOverride(user) === "auto" && !hasPaidPlus(user) && !hasSubscription(user));
+      return { url: stripeUrl(session.url, "checkout.stripe.com") };
+    }
+    await client.checkout.sessions.expire(b.pending);
+  }
+  await reconcile(user, client);
+  return { next: "/mi-cuenta/suscripcion" };
+}
+export async function portal(user, cancel, stripe) {
   requireUser(user);
   const b = user.billing;
   ensure(b?.customer && b.subscription);
-  const client = await stripeClient();
+  const client = stripe || (await stripeClient());
   customerOk(user, await client.customers.retrieve(b.customer));
-  const configuration = config.STRIPE_PORTAL_CONFIGURATION;
-  const options = await client.billingPortal.configurations.retrieve(configuration);
-  ensure(
-    options.features.subscription_cancel.enabled &&
-      options.features.subscription_cancel.mode === "at_period_end" &&
-      !options.features.subscription_update?.enabled,
-    "El portal debe permitir cancelar al final del periodo pagado.",
-  );
+  if (cancel) ensure(hasSubscription(user) && !b.ending);
+  const configuration = await portalConfiguration(client);
   const session = await client.billingPortal.sessions.create({
     customer: b.customer,
     configuration,
-    return_url: url(),
+    return_url: url() + "?pago=portal",
+    locale: "es",
     ...(cancel
       ? {
           flow_data: {
@@ -161,6 +186,23 @@ export async function portal(user, cancel) {
   return { url: stripeUrl(session.url, "billing.stripe.com") };
 }
 export async function reconcile(user, client) {
+  // Webhooks, the return from Checkout and the scheduled job can overlap.
+  // Re-read both records on a version conflict so an older response cannot
+  // overwrite a newer payment or a concurrent edit to the account.
+  for (let retry = 0; ; retry++) {
+    try {
+      return await syncSubscription(user, client);
+    } catch (error) {
+      if (error.status !== 409 || retry >= 2) throw error;
+      const current = await store().get("users", user._id);
+      if (!current || current.v === user.v || current.billing?.customer !== user.billing?.customer)
+        throw error;
+      user = current;
+    }
+  }
+}
+
+async function syncSubscription(user, client) {
   const b = user.billing;
   if (!b?.customer) return user;
   customerOk(user, await client.customers.retrieve(b.customer));
@@ -168,20 +210,20 @@ export async function reconcile(user, client) {
     pending = b.pending;
   if (pending) {
     const session = await client.checkout.sessions.retrieve(pending);
-    ensure(
-      session.customer === b.customer &&
-        session.client_reference_id === user._id &&
-        session.mode === "subscription" &&
-        session.livemode === live(),
-    );
+    checkSession(user, session);
     if (session.status === "expired") pending = null;
     if (session.status === "complete") {
       ensure(session.subscription && session.currency === "eur");
       id = session.subscription;
+      pending = null;
     }
   }
   if (!id) {
-    if (pending === b.pending) return user;
+    if (pending === b.pending) {
+      const current = await store().get("users", user._id);
+      ensure(current?.v === user.v);
+      return user;
+    }
     return store().save(
       "users",
       { ...user, billing: { ...b, pending, checkoutKey: null } },
@@ -201,29 +243,32 @@ export async function reconcile(user, client) {
   const priceId = item?.price?.id;
   const samePlan =
     b.subscription === s.id &&
+    b.live === s.livemode &&
+    b.product === item?.price?.product &&
     b.price === priceId &&
     matchesTerm(item?.price, termForPrice(priceId)) &&
     s.items.data.length === 1 &&
     item.quantity === 1;
   const verified = through > 0;
-  if (verified && pending && s.id !== b.subscription) pending = null;
   const billing = {
     ...b,
     pending,
-    checkoutKey: pending ? b.checkoutKey : null,
+    checkoutKey: pending || b.attempt ? b.checkoutKey : null,
     subscription: s.id,
     status: s.status,
     price: priceId,
-    product: config.STRIPE_PRODUCT_ID,
+    product: item?.price?.product,
     live: s.livemode,
-    verified: verified || (samePlan && b.verified && b.product === config.STRIPE_PRODUCT_ID),
+    verified: verified || (samePlan && b.verified),
     paidThrough: Math.max(samePlan ? b.paidThrough || 0 : 0, through),
     ending: s.cancel_at_period_end || s.status === "canceled",
     checked: Date.now(),
   };
-  if (s.status === "incomplete_expired") {
-    billing.pending = null;
-    billing.checkoutKey = null;
+
+  if (Object.keys(billing).every((key) => key === "checked" || billing[key] === b[key])) {
+    const current = await store().get("users", user._id);
+    ensure(current?.v === user.v);
+    return user;
   }
   const updated = await store().save("users", { ...user, billing }, user.v);
   if (!b.ending && billing.ending && billing.paidThrough)
@@ -247,10 +292,8 @@ export async function billingEvent(event, client) {
       status: "received",
     });
   const obj = event.data.object;
-  const tracked =
-    /^(checkout\.session\.(completed|expired|async_payment_succeeded)|invoice\.(paid|payment_failed)|customer\.subscription\.(created|updated|deleted)|charge\.(refunded|dispute\..+))$/;
   try {
-    if (tracked.test(event.type)) {
+    if (billingEvents.includes(event.type)) {
       const customer =
         obj.customer ||
         (/dispute/.test(event.type) && obj.charge
@@ -258,8 +301,14 @@ export async function billingEvent(event, client) {
           : null);
       const [u] = customer ? await db.list("users", { "billing.customer": customer }) : [];
       if (u) {
-        await reconcile(u, client);
-        if (event.type === "invoice.payment_failed" && !(await db.get("notifications", obj.id))) {
+        const current = await reconcile(u, client);
+        if (
+          event.type === "invoice.payment_failed" &&
+          current.billing.subscription &&
+          obj.parent?.subscription_details?.subscription === current.billing.subscription &&
+          ["past_due", "unpaid", "incomplete"].includes(current.billing.status) &&
+          !(await db.get("notifications", obj.id))
+        ) {
           await mail(
             u.email,
             "No se pudo renovar Plus",

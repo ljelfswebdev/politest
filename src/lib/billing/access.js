@@ -12,8 +12,12 @@ export function matchesTerm(price, term, config = process.env) {
   return Boolean(
     term &&
     termForPrice(price?.id, config) === term &&
-    config.STRIPE_PRODUCT_ID &&
-    price.product === config.STRIPE_PRODUCT_ID &&
+    typeof price.product === "string" &&
+    price.product &&
+    (!config.STRIPE_PRODUCT_ID || price.product === config.STRIPE_PRODUCT_ID) &&
+    (!price.billing_scheme || price.billing_scheme === "per_unit") &&
+    !price.transform_quantity &&
+    (!price.recurring?.usage_type || price.recurring.usage_type === "licensed") &&
     price.currency === "eur" &&
     price.unit_amount === term.amount &&
     price.recurring?.interval === (term.months === 12 ? "year" : "month") &&
@@ -27,7 +31,8 @@ export function hasPaidPlus(user, now = Date.now()) {
     b?.paidThrough > now &&
     b?.verified &&
     termForPrice(b.price) &&
-    b.product === process.env.STRIPE_PRODUCT_ID &&
+    (!process.env.STRIPE_PRODUCT_ID || b.product === process.env.STRIPE_PRODUCT_ID) &&
+    /^sk_(test|live)_\w+$/.test(process.env.STRIPE_SECRET_KEY || "") &&
     b.product &&
     b.live === !!process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_"),
   );

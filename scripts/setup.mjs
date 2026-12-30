@@ -1,3 +1,4 @@
+import { deployment } from "../src/lib/deployment.js";
 import { siteOrigin, hasLaunchDomain } from "../src/lib/site-origin.js";
 import { restoreContent, validateBackup } from "../src/lib/admin/backup.js";
 import { readFileSync } from "node:fs";
@@ -10,6 +11,7 @@ import { requiresSiteAccess } from "../src/lib/preview-access.js";
 import { createUser } from "../src/lib/auth.js";
 import { checkApplicationAccess, databaseStatus } from "../src/lib/database-status.js";
 import { getAdminPath } from "../src/lib/admin-path.js";
+import { stripeMode } from "../src/lib/billing/config.js";
 import { cents, plusTerms } from "../src/lib/billing/periods.js";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
@@ -26,6 +28,11 @@ async function run() {
   );
   if (operation === "launch") {
     const blockers = [];
+    const stripe = stripeMode(e);
+    console.log("Stripe ·", stripe || "sin configurar");
+    if (stripe !== "live" || e.POLITEST_LIVE === "no") {
+      blockers.push("Suscripciones de pago · revisa las claves y las tres tarifas de producción");
+    }
     if (!mailProvider()) blockers.push("Correo");
     if (!cloudReady()) blockers.push("Cloudinary");
     if (!(e.SUPPORT_EMAIL || e.CONTACT_RECIPIENT_EMAIL)) blockers.push("Soporte");
@@ -53,7 +60,10 @@ async function run() {
     try {
       blockers.push(...(await checkApplicationAccess(c)));
       const collection = (name) => c.db.collection(name);
-      const [site, doc, posts, media] = await Promise.all([
+      const testEmails = Object.entries(e)
+        .filter(([name, value]) => /^TEST_.*_EMAIL$/.test(name) && value)
+        .map(([, value]) => value.trim().toLowerCase());
+      const [site, doc, posts, media, admin, testAccounts, marketing] = await Promise.all([
         collection("site").findOne({ _id: "main" }),
         collection("catalogues").findOne({ _id: "main" }),
         collection("posts")
@@ -62,7 +72,26 @@ async function run() {
         collection("media")
           .find({}, { projection: { _id: 1, url: 1 } })
           .toArray(),
+        collection("users").findOne(
+          { role: "admin", active: true, verifiedAt: { $ne: null } },
+          { projection: { _id: 1 } },
+        ),
+        testEmails.length
+          ? collection("users").countDocuments({ active: true, email: { $in: testEmails } })
+          : 0,
+        collection("settings").findOne(
+          { _id: "marketing-production" },
+          { projection: { enabled: 1, paused: 1 } },
+        ),
       ]);
+      if (!admin) blockers.push("Falta una cuenta de administración activa y verificada");
+      if (testAccounts)
+        blockers.push("Cuentas de prueba configuradas aún activas · " + testAccounts);
+      console.log(
+        "Marketing · panel de producción ·",
+        marketing?.enabled ? "activado" : "desactivado",
+        marketing?.paused ? "· en pausa" : "",
+      );
       if (!site || !doc) blockers.push("Catálogo incompleto");
       else {
         const ids = [
@@ -109,6 +138,12 @@ async function run() {
           posts.length < 15
         )
           blockers.push("Edición de lanzamiento");
+        if (
+          /no se realizan cobros|no solicitamos datos de pago|avise(?:mos)? cuando esté disponible/i.test(
+            JSON.stringify([fields.condiciones, fields.faq]),
+          )
+        )
+          blockers.push("Actualiza las condiciones y preguntas frecuentes antes de vender Plus");
         for (const term of plusTerms) {
           if (cents(fields.pricing?.[term.period + "Price"]) !== term.amount) {
             blockers.push(
@@ -146,7 +181,7 @@ async function run() {
   if (!["restore", "admin", "check"].includes(operation)) throw Error("Comando inválido.");
   if (
     operation !== "check" &&
-    (e.NODE_ENV === "production" || e.POLITEST_LIVE === "yes" || e.VERCEL_ENV === "production")
+    (e.NODE_ENV === "production" || e.POLITEST_LIVE === "yes" || deployment(e) === "production")
   )
     throw Error("Usa un entorno de preparación para el arranque inicial.");
   if (operation === "check") {

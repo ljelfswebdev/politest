@@ -3,6 +3,7 @@ import Icon from "./ui/Icon";
 import FaqItem from "./ui/FaqItem";
 import { Action, Label, Section, IconTile, Tag } from "./ui/Shared";
 import { hasPlus, tierOverride } from "@/lib/billing/access";
+import { checkoutEnabled } from "@/lib/billing/config";
 import PlusPrices from "./PlusPrices";
 export function Comparison({ profiles }) {
   if (profiles.length === 1)
@@ -72,6 +73,7 @@ export function Faq({ faq, copy }) {
 export function Plans({ data, user, compact = false }) {
   const plus = hasPlus(user);
   const managed = tierOverride(user) !== "auto";
+  const selling = checkoutEnabled();
   const {
     lessons,
     papers,
@@ -127,16 +129,18 @@ export function Plans({ data, user, compact = false }) {
                 </li>
               ))}
             </ul>
-            <p className={"body-small " + (paid ? "text-cloud" : "text-muted")}>
-              {paid ? c.plusDetails : c.freeDetails}
-            </p>
+            {(!paid || !selling) && (
+              <p className={"body-small " + (paid ? "text-cloud" : "text-muted")}>
+                {paid ? c.plusDetails : c.freeDetails}
+              </p>
+            )}
             <div className="self-end">
               <Action
                 variant={paid ? "gold" : "outline"}
                 href={
                   !paid
                     ? "/gramatica?acceso=free"
-                    : managed || plus
+                    : managed || plus || selling
                       ? "/mi-cuenta/suscripcion"
                       : compact
                         ? "/precios"
@@ -147,7 +151,7 @@ export function Plans({ data, user, compact = false }) {
                   ? c.freeButton
                   : managed || plus
                     ? "Ver mi acceso"
-                    : compact
+                    : compact || selling
                       ? c.plusButton
                       : c.interestButton || c.plusButton}
               </Action>

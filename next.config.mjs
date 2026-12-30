@@ -1,3 +1,4 @@
+import { netlifyContext } from "./src/lib/deployment.js";
 import { requiresSiteAccess } from "./src/lib/preview-access.js";
 
 const isDevelopment = process.env.NODE_ENV !== "production";
@@ -20,7 +21,14 @@ const securityHeaders = [
       ]),
 ];
 
+const context = netlifyContext();
 const nextConfig = {
+  ...(context && {
+    env: {
+      POLITEST_NETLIFY_CONTEXT: context,
+      POLITEST_PREVIEW_URL: context === "production" ? "" : process.env.DEPLOY_PRIME_URL || "",
+    },
+  }),
   devIndicators: false,
   poweredByHeader: false,
   // Include CMS titles, descriptions and canonical links in the initial document head.

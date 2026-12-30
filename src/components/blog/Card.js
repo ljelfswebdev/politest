@@ -8,7 +8,7 @@ export default function Card({ post, featured = false, returnTo = "", heading = 
   const Heading = heading;
   return (
     <article className={featured ? "blog-card blog-card--featured" : "blog-card"}>
-      <Link href={"/blog/" + post._id + returnTo} aria-label={post.title}>
+      <Link href={"/blog/" + post._id + returnTo}>
         <div className="blog-card__art">
           <Cover post={post} lead={featured} />
         </div>

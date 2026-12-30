@@ -1,3 +1,4 @@
+import { netlifyContext } from "./deployment.js";
 import crypto from "node:crypto";
 
 export const JSON_LIMITS = Object.freeze({
@@ -76,6 +77,7 @@ export function assertTrustedMutation(request) {
   if (!origin) return;
   const host = request.headers.get("host");
   const expectedProtocol =
+    netlifyContext() ||
     process.env.VERCEL ||
     (process.env.NODE_ENV === "production" &&
       process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https:"))
@@ -97,6 +99,10 @@ export function assertTrustedMutation(request) {
 }
 
 export function clientAddress(request) {
+  if (netlifyContext()) {
+    const ip = request.headers.get("x-nf-client-connection-ip")?.trim();
+    return ip && /^[a-f0-9:.]{2,45}$/i.test(ip) ? ip : "unknown";
+  }
   // Vercel overwrites this header. Self-hosters must explicitly opt into a sanitising proxy.
   if (
     process.env.NODE_ENV === "production" &&

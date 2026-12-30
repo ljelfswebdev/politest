@@ -211,3 +211,19 @@ test("forgot password sends a single-use 30 minute link with a neutral public re
   process.env.POLITEST_DISABLE_EXTERNAL = "1";
   await assert.rejects(requestLink(), { status: 503 });
 });
+
+test("registration requires matching passwords before creating an account", async () => {
+  globalThis.__politestTestAdapter = testStore({ empty: true });
+  const input = {
+    email: "student@example.test",
+    name: "Student",
+    password: randomBytes(20).toString("hex"),
+  };
+  for (const confirmPassword of [undefined, "", input.password + " "]) {
+    await assert.rejects(authenticate("register", { ...input, confirmPassword }), {
+      status: 400,
+      message: "Las contraseñas no coinciden.",
+    });
+  }
+  assert.deepEqual(await store().list("users"), []);
+});

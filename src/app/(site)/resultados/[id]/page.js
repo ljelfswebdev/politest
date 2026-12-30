@@ -302,7 +302,11 @@ export default async function Page({ params, searchParams }) {
         </>
       ) : (
         <p className="panel">
-          Tu puntuación se conserva. Para revisar las preguntas de Plus, solicita acceso al equipo.
+          Tu puntuación se conserva. Para revisar las preguntas de Plus,{" "}
+          <Link className="text-link" href="/mi-cuenta/suscripcion">
+            consulta tu suscripción
+          </Link>
+          .
         </p>
       )}
     </Section>

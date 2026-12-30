@@ -1,3 +1,4 @@
+import { billingMode, checkoutEnabled } from "@/lib/billing/config";
 import { SessionControls, ExportButton } from "@/components/account/Security";
 import { activeSessions } from "@/lib/sessions";
 import { isStaff } from "@/lib/admin/security";
@@ -548,6 +549,22 @@ async function Screen({ params, searchParams, lang }) {
           <div className="mb-6 flex flex-wrap gap-2">
             <Tag>
               {tr("Correo")} · {mailProvider() || tr("Sin configurar")}
+            </Tag>
+            <Tag>
+              Stripe ·{" "}
+              {billingMode() === "test"
+                ? lang === "en"
+                  ? "Test"
+                  : "Pruebas"
+                : billingMode() === "live"
+                  ? checkoutEnabled()
+                    ? lang === "en"
+                      ? "Live"
+                      : "Producción"
+                    : lang === "en"
+                      ? "Sales paused"
+                      : "Ventas en pausa"
+                  : tr("Sin configurar")}
             </Tag>
             <Tag>Cloudinary · {cloudReady() ? tr("Configurado") : tr("Sin configurar")}</Tag>
           </div>

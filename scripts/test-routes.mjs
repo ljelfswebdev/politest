@@ -6,6 +6,7 @@ import { publicMenus } from "../src/lib/admin/structure.js";
 import { formats } from "../src/lib/learning/exercises.js";
 import { snapshotData } from "../tests/fixtures.js";
 import { testAuthenticator } from "../tests/passkey-fixture.js";
+import { checkStripeRoutes } from "../tests/stripe-fixture.js";
 import { testStore } from "../tests/adapter.js";
 import next from "next";
 import fs from "node:fs";
@@ -51,12 +52,13 @@ const jar = new Map();
 const visual = process.argv.includes("--visual"),
   pages = {};
 let state = "Público";
-async function visit(url, data, method = data ? "POST" : "GET") {
+async function visit(url, data, method = data ? "POST" : "GET", headers = {}) {
   const chunks = [];
   const req = new IncomingMessage(new Socket());
   req.url = url;
   req.method = method;
   req.headers = {
+    ...headers,
     host: "localhost:3000",
     origin: "http://localhost:3000",
     "content-type": "application/json",
@@ -400,7 +402,16 @@ try {
   const email = "practice@example.test";
   const change = { currentPassword: original, password, confirmPassword: password };
   assert.equal((await visit("/api/auth/password", change)).status, 401);
-  const registration = { email, name: "Lucía", password: original };
+  const registerPage = await visit("/registro");
+  assert.match(registerPage.body, /Confirma tu contraseña/);
+  assert.equal(registerPage.body.match(/autoComplete="new-password"/gi)?.length, 2);
+  const registration = { email, name: "Lucía", password: original, confirmPassword: original };
+  for (const confirmPassword of [undefined, password]) {
+    const invalid = await visit("/api/auth/register", { ...registration, confirmPassword });
+    assert.equal(invalid.status, 400);
+    assert.equal(JSON.parse(invalid.body).error, "Las contraseñas no coinciden.");
+  }
+  assert.deepEqual(await globalThis.__politestTestAdapter.list("users", { email }), []);
   const createdAccount = await api("auth/register", registration);
   assert.deepEqual(await api("auth/register", registration), createdAccount);
   assert.ok(!jar.get("politest_session"));
@@ -410,6 +421,7 @@ try {
   assert.equal((await visit("/api/support", { message: "Consulta de prueba" })).status, 403);
   const account = globalThis.__politestTestAdapter;
   const [unverified] = await account.list("users", { email });
+  assert.ok(!Object.hasOwn(unverified, "confirmPassword"));
   await account.save("users", { ...unverified, verifiedAt: Date.now() }, unverified.v);
   const firstSession = jar.get("politest_session");
   assert.ok(!jar.has("politest_guest"));
@@ -603,6 +615,13 @@ try {
   assert.equal((await visit("/api/admin/cover", { image: "invalid" })).status, 403);
   assert.equal((await visit("/api/support", { message: "Consulta de prueba" })).status, 503);
   assert.equal((await visit("/api/billing/checkout", {})).status, 409);
+  u = await checkStripeRoutes({
+    visit,
+    api,
+    db,
+    user: u,
+    annual: !!snapshot.fields.pricing.annualPrice,
+  });
   state = "Plus";
   u = await db.save(
     "users",
@@ -681,7 +700,12 @@ try {
   assert.equal((await visit("/api/admin/backup")).status, 403);
   assert.equal((await visit("/api/admin/role", { id: {}, role: "editor" })).status, 403);
   jar.clear();
-  await api("auth/register", { email: "new-student@example.test", name: "Test student", password });
+  await api("auth/register", {
+    email: "new-student@example.test",
+    name: "Test student",
+    password,
+    confirmPassword: password,
+  });
   await api("auth/login", { email: "new-student@example.test", password });
   const studentJar = new Map(jar);
   const [student] = await db.list("users", { email: "new-student@example.test" });

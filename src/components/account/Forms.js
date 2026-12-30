@@ -24,6 +24,11 @@ export function Form({
     e.preventDefault();
     if (state.busy) return;
     const values = Object.fromEntries(new FormData(e.currentTarget));
+    if (path === "auth/register" && values.password !== values.confirmPassword) {
+      set({ error: "Las contraseñas no coinciden." });
+      e.currentTarget.elements.namedItem("confirmPassword")?.focus();
+      return;
+    }
     if (path === "auth/delete") {
       if (!window.confirm("¿Eliminar tu cuenta y todos tus intentos de forma permanente?")) return;
       values.confirmed = true;
@@ -102,19 +107,23 @@ function PasswordInput({ id, name, label, current = false }) {
   );
 }
 
-function NewPasswordFields() {
+function NewPasswordFields({ register = false }) {
   const { t } = useLanguage();
   return (
     <>
       <PasswordInput
-        id="new-password"
+        id={register ? "password" : "new-password"}
         name="password"
-        label={t("Nueva contraseña (mínimo 15 caracteres)")}
+        label={
+          register
+            ? "Contraseña (mínimo 15 caracteres)"
+            : t("Nueva contraseña (mínimo 15 caracteres)")
+        }
       />
       <PasswordInput
         id="confirm-password"
         name="confirmPassword"
-        label={t("Confirma la nueva contraseña")}
+        label={register ? "Confirma tu contraseña" : t("Confirma la nueva contraseña")}
       />
     </>
   );
@@ -209,15 +218,10 @@ export function Access({ action, next, token, staff = false, mailReady, copy, re
               <input type="email" name="email" required autoComplete="email" />
             </label>
           )}
-          {(signIn || register) && (
-            <PasswordInput
-              id="password"
-              name="password"
-              current={signIn}
-              label={signIn ? t("Contraseña") : "Contraseña (mínimo 15 caracteres)"}
-            />
+          {signIn && (
+            <PasswordInput id="password" name="password" current label={t("Contraseña")} />
           )}
-          {action === "reset" && <NewPasswordFields />}
+          {(register || action === "reset") && <NewPasswordFields register={register} />}
           {signIn && (
             <Link className="text-link w-fit" href="/recuperar">
               {t("He olvidado mi contraseña")}

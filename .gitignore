@@ -1,6 +1,7 @@
 node_modules/
 .next/
 .vercel/
+.netlify/
 coverage/
 .env*
 !.env.example
@@ -19,6 +20,7 @@ yarn-error.log*
 .politest*/
 
 # Private editorial exports contain answer keys
+ClaveGC-Catalogue*.json
 Politest-Catalogue*.json
 Politest-Launch*.json
 Politest-Guardia-Civil*.json

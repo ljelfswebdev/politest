@@ -1,10 +1,11 @@
+import { deployment } from "../deployment.js";
 import { randomUUID } from "node:crypto";
 import { store, update } from "../db.js";
 import { dayKey } from "../learning/progress.js";
 import { RequestError } from "../request-error.js";
 export function connections(env = process.env) {
   const live =
-    env.VERCEL_ENV === "production" &&
+    deployment(env) === "production" &&
     env.POLITEST_DISABLE_EXTERNAL !== "1" &&
     env.POLITEST_DEMO !== "1";
   // Keep production data separate from sandbox drafts even while jobs are disabled.

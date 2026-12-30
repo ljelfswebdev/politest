@@ -28,10 +28,12 @@ export function Planner({ week, goal }) {
             onClick={() => select(day.key)}
             aria-pressed={d.key === day.key}
             aria-current={today === day.key ? "date" : undefined}
-            aria-label={day.full + " · " + day.count + " sesiones"}
           >
             <span className="text-xs">{day.label}</span>
             <strong>{Number(day.key.slice(-2))}</strong>
+            <span className="sr-only">
+              {day.full} · {day.count} sesiones
+            </span>
             <span className="h-1.5">
               {day.count > 0 && <span className="block size-1.5 rounded-full bg-tertiary" />}
             </span>

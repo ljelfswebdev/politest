@@ -1,7 +1,7 @@
 import { store } from "../db.js";
 import { siteOrigin } from "../site-origin.js";
 import { deliver } from "../mail.js";
-import { hasPaidPlus, fee } from "../billing/access.js";
+import { hasPaidPlus, fee, termForPrice } from "../billing/access.js";
 import { collection, line, check, assertActive, control, text, periods } from "./control.js";
 import { record, canContact, saveLead, leadKey } from "./records.js";
 import { discover, suggest } from "./assistant.js";
@@ -25,8 +25,14 @@ export async function revenue(env, now, stats) {
   const users = await store().list("users", { role: "student", active: true }, "created", 0, {
     billing: 1,
   });
-  const paid = users.filter((u) => u.billing?.live && hasPaidPlus(u, now)).length;
-  const gross = paid * fee;
+  const subscribers = users.filter((u) => u.billing?.live && hasPaidPlus(u, now));
+  const paid = subscribers.length;
+  const gross = Math.round(
+    subscribers.reduce((sum, u) => {
+      const term = termForPrice(u.billing.price);
+      return sum + term.amount / term.months;
+    }, 0),
+  );
   const partners = await store().list(collection("leads", env), {}, "updated", 0);
   const referrals = partners
     .filter((p) => p.code)

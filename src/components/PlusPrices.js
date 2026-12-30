@@ -1,9 +1,9 @@
 import { billingPeriods } from "@/lib/billing/periods";
 import Icon from "./ui/Icon";
 
-export default function PlusPrices({ pricing }) {
+export default function PlusPrices({ pricing, action }) {
   const periods = billingPeriods(pricing);
-  if (periods.length === 1) {
+  if (!action && periods.length === 1) {
     return (
       <p>
         <strong className="h2">{periods[0].total}</strong> / mes
@@ -52,6 +52,11 @@ export default function PlusPrices({ pricing }) {
                     {savings}
                   </span>
                   <span className={annual ? "font-bold" : "text-cloud"}>{equivalent}</span>
+                </dd>
+              )}
+              {action && (
+                <dd className="col-span-2 mt-2">
+                  {action({ months, total, label: label || "1 mes" })}
                 </dd>
               )}
             </div>

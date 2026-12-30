@@ -1,3 +1,4 @@
+import { requireUser } from "./require-user.js";
 import { siteOrigin } from "./site-origin.js";
 import { mail, mailReady } from "./mail.js";
 import { getAdminPath } from "./admin-path.js";
@@ -113,10 +114,7 @@ export async function logout() {
   jar.delete(cookieName);
   jar.delete(guestName);
 }
-export function requireUser(user) {
-  if (!user) throw new RequestError("Inicia sesión para continuar.", 401);
-  return user;
-}
+export { requireUser };
 export function validEmail(input) {
   if (typeof input !== "string" || /[,;<>\\"]/.test(input))
     throw new RequestError("Comprueba tu correo.");
@@ -211,9 +209,9 @@ async function replacePassword(user, password) {
   );
   return saved;
 }
-function confirmPassword(input) {
+function confirmPassword(input, message = "Las contraseñas nuevas no coinciden.") {
   if (typeof input.password !== "string" || input.password !== input.confirmPassword)
-    throw new RequestError("Las contraseñas nuevas no coinciden.");
+    throw new RequestError(message);
 }
 export async function authenticate(
   action,
@@ -228,6 +226,7 @@ export async function authenticate(
     return { next: "/" };
   }
   if (action === "register") {
+    confirmPassword(input, "Las contraseñas no coinciden.");
     let created;
     try {
       created = await createUser(input);

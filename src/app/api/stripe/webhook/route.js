@@ -1,10 +1,10 @@
 import { readLimitedText } from "@/lib/request-security";
 import { alertOwner } from "@/lib/security-events";
-import { paymentsEnabled } from "@/lib/billing/stripe";
+import { billingMode } from "@/lib/billing/config";
 import { json } from "@/lib/api";
 import { billingEvent, stripeClient } from "@/lib/billing/stripe";
 export async function POST(request) {
-  if (!paymentsEnabled) return json({ ok: false }, 404);
+  if (!billingMode()) return json({ ok: false }, 404);
   const sig = request.headers.get("stripe-signature");
   if (!sig || Number(request.headers.get("content-length")) > 1000000)
     return json({ ok: false }, 400);
@@ -17,6 +17,10 @@ export async function POST(request) {
   let stripe, event;
   try {
     stripe = await stripeClient();
+  } catch {
+    return json({ ok: false }, 503);
+  }
+  try {
     event = stripe.webhooks.constructEvent(raw, sig, process.env.STRIPE_WEBHOOK_SECRET);
   } catch {
     return json({ ok: false }, 400);

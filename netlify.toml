@@ -1,0 +1,9 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[functions]
+  node_bundler = "esbuild"
+
+[functions."jobs-background"]
+  external_node_modules = ["mongoose", "stripe", "nodemailer"]

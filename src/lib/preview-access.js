@@ -1,9 +1,10 @@
-// A Vercel deployment is private even if the credential was omitted during setup.
+import { deployment } from "./deployment.js";
+// A preview deployment is private even if the credential was omitted during setup.
 export function requiresSiteAccess(env, hostname = "") {
   return Boolean(
     env.SITE_ACCESS_SHA256 ||
     env.SITE_ACCESS_REQUIRED === "1" ||
-    env.VERCEL_ENV === "preview" ||
+    deployment(env) === "preview" ||
     (!env.VERCEL_ENV && hostname.endsWith(".vercel.app")),
   );
 }
